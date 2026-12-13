@@ -276,6 +276,27 @@ test('Toxiproxy Client & Adapter Unit Suite', async (t) => {
     );
   });
 
+  await t.test('Adapter: never adopts an existing fault of the same type', async () => {
+    const mock = createMockFetch({
+      'GET /proxies/netreplay-demo/toxics/latency_downstream': {
+        status: 200, body: { name: 'latency_downstream', type: 'latency', stream: 'downstream' },
+      },
+    });
+    const adapter = new ToxiproxyAdapter({ baseUrl: 'http://127.0.0.1:8474', fetch: mock });
+    await assert.rejects(adapter.applyFault('netreplay-demo', { type: 'latency', latencyMs: 10 }), ToxiproxyConflictError);
+    assert.equal(mock.requests.length, 1);
+  });
+
+  await t.test('Adapter: recovery removes only reserved UUID names', async () => {
+    const name = 'nr-11111111-1111-4111-8111-111111111111';
+    const mock = createMockFetch({
+      'GET /proxies/netreplay-demo/toxics': { status: 200, body: [{ name }, { name: 'nr-foreign' }, { name: 'other' }] },
+      ['DELETE /proxies/netreplay-demo/toxics/' + name]: { status: 204 },
+    });
+    const adapter = new ToxiproxyAdapter({ baseUrl: 'http://127.0.0.1:8474', fetch: mock });
+    assert.equal(await adapter.clearFaults('netreplay-demo'), 1);
+  });
+
   await t.test('Adapter: withFault executes callback and cleans up toxic on success', async () => {
     const toxicResponse = {
       name: 'latency_downstream',
@@ -400,6 +421,7 @@ test('Toxiproxy Client & Adapter Unit Suite', async (t) => {
     const toxicsList = [
       { name: 'toxic_1' },
       { name: 'toxic_2' },
+      { name: 'foreign' },
     ];
 
     const mock = createMockFetch({
@@ -409,7 +431,7 @@ test('Toxiproxy Client & Adapter Unit Suite', async (t) => {
     });
 
     const adapter = new ToxiproxyAdapter({ baseUrl: 'http://127.0.0.1:8474', fetch: mock });
-    const count = await adapter.clearFaults('netreplay-demo');
+    const count = await adapter.clearFaults('netreplay-demo', new Set(['toxic_1', 'toxic_2']));
 
     assert.equal(count, 2);
     // Ensure no POST /reset was called!

@@ -26,7 +26,7 @@ const PROXY_URL = process.env.PROXY_URL || 'http://127.0.0.1:8666';
 const CONTROL_URL = process.env.CONTROL_URL || 'http://127.0.0.1:8474';
 
 const PROXY_NAME = 'netreplay-demo';
-const TOXIC_NAME = 'latency_downstream';
+const TOXIC_NAME = 'smoke-' + crypto.randomUUID();
 const INJECTED_LATENCY_MS = 500;
 const INJECTED_JITTER_MS = 0;
 const SAMPLE_COUNT = 10;

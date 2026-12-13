@@ -1,6 +1,8 @@
 import { performance } from 'node:perf_hooks';
 import { prisma } from './db.js';
 import { toxiproxyService, ToxiproxyService } from './toxiproxy-service.js';
+import { engineRegistry, EngineRegistry } from '../engines/registry.js';
+import { FaultEngine } from '../engines/types.js';
 import { MinimizationEvaluator, defaultEvaluator, EvaluationResult } from './minimization-evaluator.js';
 import {
   StartMinimizationInput,
@@ -10,14 +12,29 @@ import {
 import { ConfigSnapshot } from '../schemas/run.js';
 import { Fault } from '../schemas/profile.js';
 
+async function clearEngine(engine: any): Promise<void> {
+  if (typeof engine.clearAllFaults === 'function') {
+    await engine.clearAllFaults();
+  } else if (typeof engine.clearFaults === 'function') {
+    await engine.clearFaults();
+  }
+}
+
 export class MinimizerEngine {
   private activeMinimizationId: string | null = null;
   private abortControllers = new Map<string, AbortController>();
-  private toxiproxy: ToxiproxyService;
+  private engine?: FaultEngine | ToxiproxyService;
+  private registry: EngineRegistry;
   private evaluator: MinimizationEvaluator;
 
-  constructor(options?: { toxiproxy?: ToxiproxyService; evaluator?: MinimizationEvaluator }) {
-    this.toxiproxy = options?.toxiproxy || toxiproxyService;
+  constructor(options?: {
+    engine?: FaultEngine | ToxiproxyService;
+    toxiproxy?: any;
+    registry?: EngineRegistry;
+    evaluator?: MinimizationEvaluator;
+  }) {
+    this.engine = options?.engine || options?.toxiproxy;
+    this.registry = options?.registry || engineRegistry;
     this.evaluator = options?.evaluator || defaultEvaluator;
   }
 
@@ -127,7 +144,11 @@ export class MinimizerEngine {
     const isDeadlineExceeded = () => performance.now() - startTime >= deadlineMs;
     const hasRemainingBudget = () => attemptsUsed < input.maxAttempts && !isDeadlineExceeded();
 
+    let targetEngine: any = null;
+
     try {
+      targetEngine = this.engine || (snapshot.engine ? this.registry.get(snapshot.engine) : toxiproxyService);
+
       await prisma.minimization.update({
         where: { id: minimizationId },
         data: {
@@ -150,9 +171,9 @@ export class MinimizerEngine {
         let applyError: any = null;
 
         try {
-          await this.toxiproxy.clearFaults();
+          await clearEngine(targetEngine);
           for (const fault of candidateFaults) {
-            await this.toxiproxy.applyFault(fault);
+            await targetEngine.applyFault(fault);
           }
         } catch (err: any) {
           applyError = err;
@@ -184,7 +205,7 @@ export class MinimizerEngine {
         } finally {
           // Guaranteed fault cleanup after every single evaluation
           try {
-            await this.toxiproxy.clearFaults();
+            await clearEngine(targetEngine);
           } catch (cleanErr: any) {
             cleanupStatus = 'cleanup_failed';
             errorMessage = `Fault cleanup failed after attempt: ${cleanErr.message}`;
@@ -441,17 +462,16 @@ export class MinimizerEngine {
       // Final Cleanup and State Restoration
       // ----------------------------------------------------------------------
       try {
-        await this.toxiproxy.clearFaults();
+        if (targetEngine) {
+          await clearEngine(targetEngine);
+        }
       } catch (cleanErr: any) {
         cleanupStatus = 'cleanup_failed';
         finalStatus = 'failed';
         errorCode = errorCode || 'CLEANUP_FAILED';
         errorMessage = (errorMessage ? `${errorMessage}; ` : '') + `Final cleanup error: ${cleanErr.message}`;
-        console.error(`[Minimizer] Final cleanup failed for minimization ${minimizationId}:`, cleanErr);
+        console.error(`[Minimizer] Final cleanup failed for minimization ${minimizationId}:`);
       }
-
-      this.activeMinimizationId = null;
-      this.abortControllers.delete(minimizationId);
 
       const totalDuration = Math.round(performance.now() - startTime);
 
@@ -472,6 +492,9 @@ export class MinimizerEngine {
         });
       } catch {
         // Record may have been deleted by test runner or client
+      } finally {
+        this.activeMinimizationId = null;
+        this.abortControllers.delete(minimizationId);
       }
     }
   }

@@ -124,17 +124,31 @@ export const useRun = (id?: string) =>
     },
   });
 
+// Keep final reads separate from in-flight polling. A late live response
+// must never replace measurements fetched after the terminal status.
 export const useRunEvents = (id?: string, isRunActive = false) =>
   useQuery({
-    queryKey: ['run-events', id],
-    queryFn: () => (id ? apiClient.getRunEvents(id) : []),
+    queryKey: ['run-events', id, isRunActive ? 'live' : 'final'],
+    queryFn: async () => {
+      if (!id) return [];
+      const events = await apiClient.getRunEvents(id);
+      // The runner commits the terminal status just before its last audit event.
+      // Allow one follow-up read without leaving a permanent poll on old runs.
+      if (!isRunActive && !events.some(e =>
+        e.eventType === 'state_change' && isTerminalStatus(e.details?.to)
+      )) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        return apiClient.getRunEvents(id);
+      }
+      return events;
+    },
     enabled: Boolean(id),
     refetchInterval: isRunActive ? 1500 : false,
   });
 
 export const useRunRequests = (id?: string, isRunActive = false) =>
   useQuery({
-    queryKey: ['run-requests', id],
+    queryKey: ['run-requests', id, isRunActive ? 'live' : 'final'],
     queryFn: () => (id ? apiClient.getRunRequests(id) : []),
     enabled: Boolean(id),
     refetchInterval: isRunActive ? 1500 : false,
@@ -225,3 +239,117 @@ export const useCancelMinimization = () => {
   });
 };
 
+// ----------------------------------------------------------------------------
+// Diagnosis Hooks
+// ----------------------------------------------------------------------------
+export const useRunDiagnosis = (runId?: string) =>
+  useQuery({
+    queryKey: ['diagnosis', runId],
+    queryFn: () => (runId ? apiClient.getRunDiagnosis(runId) : null),
+    enabled: Boolean(runId),
+    retry: false,
+  });
+
+export const useDiagnoseRun = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      runId,
+      options,
+    }: {
+      runId: string;
+      options?: { forceRegenerate?: boolean; baselineRunId?: string };
+    }) => apiClient.diagnoseRun(runId, options),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(['diagnosis', variables.runId], data);
+      queryClient.invalidateQueries({ queryKey: ['run', variables.runId] });
+    },
+  });
+};
+
+// ----------------------------------------------------------------------------
+// Scenario Hooks (Step 12)
+// ----------------------------------------------------------------------------
+export const useScenarios = (query: import('../types/api').ListScenariosQuery = {}) =>
+  useQuery({
+    queryKey: ['scenarios', query],
+    queryFn: () => apiClient.listScenarios(query),
+    staleTime: 60000,
+  });
+
+export const useScenario = (id?: string) =>
+  useQuery({
+    queryKey: ['scenario', id],
+    queryFn: () => (id ? apiClient.getScenario(id) : null),
+    enabled: Boolean(id),
+    staleTime: 60000,
+  });
+
+export const useValidateScenario = () =>
+  useMutation({
+    mutationFn: ({ id, overrides }: { id: string; overrides?: import('../types/api').ScenarioOverrides }) =>
+      apiClient.validateScenario(id, overrides),
+  });
+
+export const useExecuteScenario = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, overrides }: { id: string; overrides?: import('../types/api').ScenarioOverrides }) =>
+      apiClient.executeScenario(id, overrides),
+    onSuccess: (run) => {
+      queryClient.invalidateQueries({ queryKey: ['runs'] });
+      queryClient.setQueryData(['run', run.id], run);
+    },
+  });
+};
+
+export const useSaveScenarioProfile = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: string;
+      body?: { name?: string; description?: string; overrides?: import('../types/api').ScenarioOverrides };
+    }) => apiClient.saveScenarioAsProfile(id, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['profiles'] });
+    },
+  });
+};
+
+// ----------------------------------------------------------------------------
+// Comparison Hooks (Step 13)
+// ----------------------------------------------------------------------------
+export const useComparisons = (query: import('../types/api').ListComparisonsQuery = {}) =>
+  useQuery({
+    queryKey: ['comparisons', query],
+    queryFn: () => apiClient.listComparisons(query),
+    staleTime: 30000,
+  });
+
+export const useComparison = (id?: string) =>
+  useQuery({
+    queryKey: ['comparison', id],
+    queryFn: () => (id ? apiClient.getComparison(id) : null),
+    enabled: Boolean(id),
+  });
+
+export const useRunComparisons = (runId?: string) =>
+  useQuery({
+    queryKey: ['run-comparisons', runId],
+    queryFn: () => (runId ? apiClient.getRunComparisons(runId) : { comparisons: [] }),
+    enabled: Boolean(runId),
+  });
+
+export const useCreateComparison = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: import('../types/api').CreateComparisonBody) => apiClient.createComparison(body),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['comparisons'] });
+      queryClient.setQueryData(['comparison', data.id], data);
+    },
+  });
+};

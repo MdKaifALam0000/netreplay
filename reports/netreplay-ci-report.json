@@ -1,0 +1,124 @@
+{
+  "version": "1.0",
+  "configName": "Standard Application Failure Regression Suite",
+  "startedAt": "2026-12-13T04:27:22.704Z",
+  "finishedAt": "2026-12-13T04:27:27.102Z",
+  "totalDurationSeconds": 4.4,
+  "overallDecision": "PASSED",
+  "exitCode": 0,
+  "engineVersion": "2.12.0",
+  "apiVersion": "1.0.0",
+  "totalScenarios": 3,
+  "passedScenarios": 3,
+  "failedScenarios": 0,
+  "skippedScenarios": 0,
+  "scenarios": [
+    {
+      "scenarioId": "clean_baseline",
+      "name": "Clean Proxy Baseline (Sanity Check)",
+      "blocking": true,
+      "runId": "cmxlcedfp00f8qb01j0vkuxom",
+      "status": "passed",
+      "isRegression": false,
+      "executionStatus": "completed",
+      "durationMs": 878,
+      "trials": 10,
+      "actualMetrics": {
+        "sampleCount": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "errorRate": 0,
+        "timeoutRate": 0,
+        "medianLatencyMs": 3.16,
+        "meanLatencyMs": 3.82,
+        "maxLatencyMs": 8.84,
+        "reproductionRate": 0
+      },
+      "violations": [],
+      "warnings": [
+        "Could not compute baseline comparison: An unexpected internal server error occurred"
+      ],
+      "cleanupStatus": "cleaned",
+      "attempts": [
+        {
+          "attempt": 1,
+          "runId": "cmxlcedfp00f8qb01j0vkuxom",
+          "durationMs": 878
+        }
+      ]
+    },
+    {
+      "scenarioId": "added_latency",
+      "name": "Downstream Added Latency Resilience (+150ms)",
+      "blocking": true,
+      "runId": "cmxlcee4k00gqqb01jcsw4kks",
+      "status": "passed",
+      "isRegression": false,
+      "executionStatus": "completed",
+      "durationMs": 2579,
+      "trials": 10,
+      "actualMetrics": {
+        "sampleCount": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "errorRate": 0,
+        "timeoutRate": 0,
+        "medianLatencyMs": 153.66,
+        "meanLatencyMs": 153.58,
+        "maxLatencyMs": 154.42,
+        "reproductionRate": 0
+      },
+      "violations": [],
+      "warnings": [
+        "Could not compute baseline comparison: An unexpected internal server error occurred"
+      ],
+      "cleanupStatus": "cleaned",
+      "attempts": [
+        {
+          "attempt": 1,
+          "runId": "cmxlcee4k00gqqb01jcsw4kks",
+          "durationMs": 2579
+        }
+      ]
+    },
+    {
+      "scenarioId": "connection_reset",
+      "name": "TCP Connection Reset Reproduction",
+      "blocking": true,
+      "runId": "cmxlceg4r00iaqb01bj4yax1w",
+      "status": "passed",
+      "isRegression": false,
+      "executionStatus": "completed",
+      "durationMs": 724,
+      "trials": 8,
+      "actualMetrics": {
+        "sampleCount": 8,
+        "successCount": 0,
+        "failureCount": 8,
+        "timeoutCount": 0,
+        "errorRate": 1,
+        "timeoutRate": 0,
+        "medianLatencyMs": 5.97,
+        "meanLatencyMs": 6.51,
+        "maxLatencyMs": 11.98,
+        "reproductionRate": 1
+      },
+      "violations": [],
+      "warnings": [
+        "Could not compute baseline comparison: An unexpected internal server error occurred"
+      ],
+      "cleanupStatus": "cleaned",
+      "attempts": [
+        {
+          "attempt": 1,
+          "runId": "cmxlceg4r00iaqb01bj4yax1w",
+          "durationMs": 724
+        }
+      ]
+    }
+  ],
+  "violations": [],
+  "warnings": []
+}

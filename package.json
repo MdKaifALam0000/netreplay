@@ -8,14 +8,18 @@
     "up": "docker compose up -d --build",
     "down": "docker compose down",
     "logs": "docker compose logs -f",
-    "test": "npm run test:unit && npm run test:api && npm run test:web",
+    "test": "npm run test:unit && npm run test:api && npm run test:web && npm run test:cli",
     "test:unit": "node --test packages/toxiproxy/test/validation.test.js packages/toxiproxy/test/adapter.test.js",
     "test:integration": "node --test packages/toxiproxy/test/integration.test.js",
     "test:smoke": "node scripts/smoke-test.mjs",
     "test:smoke:setup": "docker compose up -d --build && node scripts/smoke-test.mjs",
     "test:api": "npm --prefix apps/api test",
     "test:web": "npm --prefix apps/web test",
+    "test:cli": "node apps/api/node_modules/vitest/vitest.mjs run packages/cli/test --fileParallelism false",
     "test:e2e": "node scripts/verify-api-e2e.mjs",
+    "cli": "node packages/cli/bin/netreplay.js",
+    "build:cli": "node apps/api/node_modules/typescript/bin/tsc --project packages/cli/tsconfig.json",
+    "typecheck:cli": "node apps/api/node_modules/typescript/bin/tsc --project packages/cli/tsconfig.json --noEmit",
     "dev:api": "npm --prefix apps/api run dev",
     "dev:web": "npm --prefix apps/web run dev",
     "build:api": "npm --prefix apps/api run build",
@@ -26,7 +30,8 @@
     "prisma:migrate": "npm --prefix apps/api run prisma:migrate",
     "target:start": "npm --prefix services/test-target start",
     "clean:faults": "node scripts/reset-faults.mjs",
-    "check:setup": "node scripts/check-setup.mjs"
+    "check:setup": "node scripts/check-setup.mjs",
+    "benchmark": "node scripts/run-benchmarks.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

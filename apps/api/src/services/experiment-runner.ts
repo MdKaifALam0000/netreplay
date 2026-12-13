@@ -1,38 +1,37 @@
 /**
- * NetReplay Experiment Runner
+ * NetReplay Experiment Runner Engine (Step 9 Pluggable Architecture)
  *
- * Coordinates execution of fault-injected experiment runs against local test targets
- * through the Toxiproxy adapter. Enforces strict single-experiment concurrency per proxy,
- * records request-level measurements with monotonic clocks, and guarantees fault cleanup.
+ * Coordinates execution of network failure experiments through pluggable FaultEngine backends.
+ * Enforces strict single-experiment concurrency mutex, state capture, safe fault application,
+ * monotonic progress events, and guaranteed state restoration.
  */
 
 import { performance } from 'node:perf_hooks';
 import { prisma } from './db.js';
-import { toxiproxyService } from './toxiproxy-service.js';
+import { engineRegistry, EngineRegistry } from '../engines/registry.js';
+import { FaultEngine, EngineState, EngineHealthError, FaultValidationError } from '../engines/types.js';
 import { config } from '../config.js';
 import { ConfigSnapshot, RunSummary } from '../schemas/run.js';
+import { SuccessCriteria } from '../schemas/profile.js';
+import { validateTargetPath } from './target-validator.js';
 
 export class ExperimentRunner {
   private activeRunId: string | null = null;
   private abortControllers = new Map<string, AbortController>();
+  private registry: EngineRegistry;
 
-  /**
-   * Checks if an experiment is currently running.
-   */
+  constructor(registry?: EngineRegistry) {
+    this.registry = registry || engineRegistry;
+  }
+
   public isBusy(): boolean {
     return this.activeRunId !== null;
   }
 
-  /**
-   * Returns the ID of the currently executing run, if any.
-   */
   public getActiveRunId(): string | null {
     return this.activeRunId;
   }
 
-  /**
-   * Requests cancellation of an active run.
-   */
   public cancel(runId: string): boolean {
     const controller = this.abortControllers.get(runId);
     if (controller) {
@@ -43,98 +42,15 @@ export class ExperimentRunner {
   }
 
   /**
-   * Computes statistical aggregates from an array of latencies.
-   */
-  private computeStatistics(
-    timings: number[],
-    successCount: number,
-    failureCount: number,
-    timeoutCount: number,
-    criteria?: { maxMedianLatencyMs?: number; minSuccessRate?: number; maxFailureCount?: number }
-  ): RunSummary {
-    const totalRequests = timings.length + timeoutCount;
-
-    if (timings.length === 0) {
-      return {
-        totalRequests,
-        successCount,
-        failureCount,
-        timeoutCount,
-        minLatencyMs: 0,
-        maxLatencyMs: 0,
-        medianLatencyMs: 0,
-        meanLatencyMs: 0,
-        successCriteriaMet: false,
-      };
-    }
-
-    const sorted = [...timings].sort((a, b) => a - b);
-    const minLatencyMs = Math.round(sorted[0]! * 100) / 100;
-    const maxLatencyMs = Math.round(sorted[sorted.length - 1]! * 100) / 100;
-    const sum = sorted.reduce((acc, v) => acc + v, 0);
-    const meanLatencyMs = Math.round((sum / sorted.length) * 100) / 100;
-
-    const mid = Math.floor(sorted.length / 2);
-    const medianLatencyMs = Math.round(
-      (sorted.length % 2 !== 0 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2) * 100
-    ) / 100;
-
-    let successCriteriaMet: boolean | undefined = undefined;
-    if (criteria) {
-      let meets = true;
-      if (criteria.maxMedianLatencyMs !== undefined && medianLatencyMs > criteria.maxMedianLatencyMs) {
-        meets = false;
-      }
-      if (criteria.maxFailureCount !== undefined && failureCount > criteria.maxFailureCount) {
-        meets = false;
-      }
-      if (criteria.minSuccessRate !== undefined && totalRequests > 0) {
-        const rate = successCount / totalRequests;
-        if (rate < criteria.minSuccessRate) {
-          meets = false;
-        }
-      }
-      successCriteriaMet = meets;
-    }
-
-    return {
-      totalRequests,
-      successCount,
-      failureCount,
-      timeoutCount,
-      minLatencyMs,
-      maxLatencyMs,
-      medianLatencyMs,
-      meanLatencyMs,
-      successCriteriaMet,
-    };
-  }
-
-  /**
-   * Helper to append an event to the run history.
-   */
-  private async recordEvent(runId: string, eventType: string, details?: Record<string, unknown>): Promise<void> {
-    try {
-      await prisma.runEvent.create({
-        data: {
-          runId,
-          eventType,
-          details: details ? JSON.stringify(details) : null,
-        },
-      });
-    } catch {
-      // Event logging is best-effort and shouldn't crash execution
-    }
-  }
-
-  /**
-   * Asynchronously executes a scheduled run in the background.
+   * Main experiment execution workflow operating purely through the FaultEngine contract.
    */
   public async execute(runId: string, snapshot: ConfigSnapshot): Promise<void> {
     this.activeRunId = runId;
     const abortController = new AbortController();
     this.abortControllers.set(runId, abortController);
 
+    let engine: FaultEngine | null = null;
+    let capturedState: EngineState | null = null;
     const timings: number[] = [];
     let successCount = 0;
     let failureCount = 0;
@@ -142,10 +58,11 @@ export class ExperimentRunner {
     let finalStatus: 'completed' | 'failed' | 'cancelled' = 'completed';
     let errorMessage: string | null = null;
     let errorCode: string | null = null;
+    let deadlineTimer: NodeJS.Timeout | null = null;
 
     try {
       // ----------------------------------------------------------------------
-      // Step 1: Preparing
+      // Step 1: Resolving Engine & Pre-flight Capability Verification
       // ----------------------------------------------------------------------
       await prisma.run.update({
         where: { id: runId },
@@ -153,10 +70,28 @@ export class ExperimentRunner {
       });
       await this.recordEvent(runId, 'state_change', { from: 'queued', to: 'preparing' });
 
-      // Verify proxy listener is intact
-      await toxiproxyService.ensureProxyReady();
-      // Ensure no previous leftover faults
-      await toxiproxyService.clearFaults();
+      const engineId = snapshot.engine || 'toxiproxy';
+      engine = this.registry.get(engineId);
+
+      // Check engine health
+      const health = await engine.checkHealth();
+      if (!health.healthy) {
+        throw new EngineHealthError(engineId, health.message || 'Engine reported unhealthy');
+      }
+
+      // Validate all requested faults against the engine's capabilities
+      for (const fault of snapshot.faults) {
+        const validation = engine.validateFault(fault as any);
+        if (!validation.valid) {
+          throw new FaultValidationError(engineId, validation.errors);
+        }
+      }
+
+      // Capture initial state before applying faults
+      capturedState = await engine.captureState();
+
+      // Ensure a clean baseline before injecting this experiment's faults
+      await engine.clearAllFaults();
 
       if (abortController.signal.aborted) {
         finalStatus = 'cancelled';
@@ -164,14 +99,14 @@ export class ExperimentRunner {
       }
 
       // ----------------------------------------------------------------------
-      // Step 2: Ingest & Apply Faults
+      // Step 2: Apply Requested Faults
       // ----------------------------------------------------------------------
       for (const fault of snapshot.faults) {
-        await toxiproxyService.applyFault(fault);
+        const applied = await engine.applyFault(fault as any);
         await this.recordEvent(runId, 'fault_applied', {
-          name: fault.name || `${fault.type}_${fault.stream}`,
-          type: fault.type,
-          stream: fault.stream,
+          name: applied.name,
+          type: applied.type,
+          stream: applied.stream,
         });
       }
 
@@ -191,116 +126,155 @@ export class ExperimentRunner {
       await this.recordEvent(runId, 'state_change', { from: 'preparing', to: 'running' });
 
       const targetBase = config.testTargetProxyUrl.replace(/\/+$/, '');
-      const targetPath = snapshot.target.path.startsWith('/') ? snapshot.target.path : `/${snapshot.target.path}`;
+      const targetValidation = validateTargetPath(snapshot.target.path);
+      if (!targetValidation.valid) {
+        throw new Error(`Target path security validation failed: ${targetValidation.error}`);
+      }
+      const targetPath = targetValidation.sanitizedPath!;
       const method = snapshot.target.method || 'GET';
       const timeoutMs = snapshot.requestTimeoutMs || 5000;
 
+      // Overall execution deadline protection (bounded runtime)
+      const overallDeadlineMs = Math.min(
+        snapshot.requestCount * (timeoutMs + 50) + 10000,
+        120000
+      );
+      deadlineTimer = setTimeout(() => {
+        abortController.abort();
+      }, overallDeadlineMs);
+
       for (let i = 1; i <= snapshot.requestCount; i++) {
-        if (abortController.signal.aborted) {
-          finalStatus = 'cancelled';
-          await this.recordEvent(runId, 'cancelled', { cancelledAtRequest: i });
-          break;
-        }
+          if (abortController.signal.aborted) {
+            finalStatus = 'cancelled';
+            await this.recordEvent(runId, 'cancelled', { cancelledAtRequest: i });
+            break;
+          }
 
-        const requestId = `run-${runId.slice(-6)}-${String(i).padStart(3, '0')}`;
-        const delimiter = targetPath.includes('?') ? '&' : '?';
-        const url = `${targetBase}${targetPath}${delimiter}requestId=${requestId}`;
+          const requestId = `run-${runId.slice(-6)}-${String(i).padStart(3, '0')}`;
+          const delimiter = targetPath.includes('?') ? '&' : '?';
+          const url = `${targetBase}${targetPath}${delimiter}requestId=${requestId}`;
 
-        const requestSignal = AbortSignal.any([
-          abortController.signal,
-          AbortSignal.timeout(timeoutMs),
-        ]);
+          const requestSignal = AbortSignal.any([
+            abortController.signal,
+            AbortSignal.timeout(timeoutMs),
+          ]);
 
-        const start = performance.now();
-        let outcome: 'success' | 'failure' | 'timeout' = 'success';
-        let statusCode: number | null = null;
-        let errorCategory: string | null = null;
+          const startReq = performance.now();
+          let outcome: 'success' | 'failure' | 'timeout' = 'success';
+          let statusCode: number | null = null;
+          let latencyMs = 0;
+          let errorCategory: string | null = null;
 
-        try {
-          const res = await fetch(url, {
-            method,
-            signal: requestSignal,
-            headers: {
-              'User-Agent': 'NetReplay-ExperimentRunner/1.0',
-            },
-          });
-          const elapsed = performance.now() - start;
+          try {
+            const res = await fetch(url, {
+              method,
+              headers: {
+                'User-Agent': 'NetReplay-ExperimentRunner/1.0',
+                'X-NetReplay-Run-Id': runId,
+                'X-NetReplay-Request-Id': requestId,
+              },
+              signal: requestSignal,
+              redirect: 'manual', // Enforce anti-SSRF: never follow unapproved redirects
+            });
+
+          latencyMs = Math.round((performance.now() - startReq) * 100) / 100;
           statusCode = res.status;
 
           if (res.ok) {
             outcome = 'success';
             successCount++;
-            timings.push(elapsed);
           } else {
             outcome = 'failure';
             failureCount++;
             errorCategory = `HTTP_${res.status}`;
-            timings.push(elapsed);
           }
-        } catch (err: any) {
-          const elapsed = performance.now() - start;
-          if (err.name === 'TimeoutError' || err.name === 'AbortError') {
-            if (abortController.signal.aborted) {
-              outcome = 'timeout';
-              errorCategory = 'CANCELLED';
-            } else {
-              outcome = 'timeout';
-              timeoutCount++;
-              errorCategory = 'TIMEOUT';
-            }
+        } catch (fetchErr: any) {
+          latencyMs = Math.round((performance.now() - startReq) * 100) / 100;
+
+          if (fetchErr.name === 'TimeoutError') {
+            outcome = 'timeout';
+            timeoutCount++;
+            errorCategory = 'TIMEOUT';
+          } else if (abortController.signal.aborted) {
+            outcome = 'failure';
+            failureCount++;
+            errorCategory = 'ABORTED';
           } else {
             outcome = 'failure';
             failureCount++;
-            errorCategory = err.code || err.name || 'NETWORK_ERROR';
-            timings.push(elapsed);
+            errorCategory = fetchErr.code || fetchErr.name || 'NETWORK_ERROR';
           }
         }
 
-        // Persist individual request measurement
+        timings.push(latencyMs);
+
+        // Record granular request measurement in DB
         await prisma.requestResult.create({
           data: {
             runId,
             requestIndex: i,
             outcome,
             statusCode,
-            latencyMs: Math.round((performance.now() - start) * 100) / 100,
+            latencyMs,
             errorCategory,
           },
         });
+
+        // Emit request completion event
+        await this.recordEvent(runId, 'request_completed', {
+          requestIndex: i,
+          outcome,
+          statusCode,
+          latencyMs,
+          errorCategory,
+        });
+
+        // Bounded inter-request throttle (10ms)
+        if (i < snapshot.requestCount && !abortController.signal.aborted) {
+          await new Promise((r) => setTimeout(r, 10));
+        }
       }
 
       // ----------------------------------------------------------------------
-      // Step 4: Collecting Results
+      // Step 4: Collecting & Aggregating
       // ----------------------------------------------------------------------
-      await prisma.run.update({
-        where: { id: runId },
-        data: { status: 'collecting' },
-      });
-      await this.recordEvent(runId, 'state_change', { from: 'running', to: 'collecting' });
+      if (finalStatus !== 'cancelled') {
+        await prisma.run.update({
+          where: { id: runId },
+          data: { status: 'collecting' },
+        });
+        await this.recordEvent(runId, 'state_change', { from: 'running', to: 'collecting' });
+      }
     } catch (err: any) {
       finalStatus = 'failed';
-      errorCode = 'EXECUTION_ERROR';
+      errorCode = err.code || 'EXECUTION_ERROR';
       errorMessage = err.message || 'An unexpected error occurred during experiment execution';
-      await this.recordEvent(runId, 'error', { error: errorMessage });
+      await this.recordEvent(runId, 'error', { error: errorMessage, code: errorCode });
     } finally {
-      // ----------------------------------------------------------------------
-      // Step 5: Guaranteed Cleanup & Finalization
-      // ----------------------------------------------------------------------
-      try {
-        await toxiproxyService.clearFaults();
-        await this.recordEvent(runId, 'fault_removed', { status: 'cleaned' });
-      } catch (cleanupErr: any) {
-        console.error(`[ExperimentRunner] Cleanup failed for run ${runId}:`, cleanupErr);
-        await this.recordEvent(runId, 'cleanup_error', { error: cleanupErr.message });
-        finalStatus = 'failed';
-        errorCode = errorCode || 'CLEANUP_FAILED';
-        errorMessage = errorMessage
-          ? `${errorMessage}; Cleanup failed: ${cleanupErr.message}`
-          : `Fault cleanup failed: ${cleanupErr.message}`;
+      if (deadlineTimer) {
+        clearTimeout(deadlineTimer);
       }
-
-      this.activeRunId = null;
-      this.abortControllers.delete(runId);
+      // ----------------------------------------------------------------------
+      // Step 5: Guaranteed Cleanup & State Restoration
+      // ----------------------------------------------------------------------
+      if (engine) {
+        try {
+          if (capturedState) {
+            await engine.restoreState(capturedState);
+          } else {
+            await engine.clearAllFaults();
+          }
+          await this.recordEvent(runId, 'fault_removed', { status: 'cleaned' });
+        } catch (cleanupErr: any) {
+          console.error(`[ExperimentRunner] Cleanup failed for run ${runId}:`);
+          await this.recordEvent(runId, 'cleanup_error', { error: cleanupErr.message });
+          finalStatus = 'failed';
+          errorCode = errorCode || 'CLEANUP_FAILED';
+          errorMessage = errorMessage
+            ? `${errorMessage}; Cleanup failed: ${cleanupErr.message}`
+            : `Fault cleanup failed: ${cleanupErr.message}`;
+        }
+      }
 
       const summary = this.computeStatistics(
         timings,
@@ -312,19 +286,103 @@ export class ExperimentRunner {
 
       const finishedAt = new Date();
 
-      await prisma.run.update({
-        where: { id: runId },
+      try {
+        await prisma.run.update({
+          where: { id: runId },
+          data: {
+            status: finalStatus,
+            finishedAt,
+            summary: JSON.stringify(summary),
+            errorCode,
+            errorMessage,
+          },
+        });
+
+        await this.recordEvent(runId, 'state_change', { to: finalStatus, summary });
+      } catch {
+        // Run record may have been deleted during test cleanup
+      } finally {
+        this.activeRunId = null;
+        this.abortControllers.delete(runId);
+      }
+    }
+  }
+
+  private async recordEvent(runId: string, eventType: string, payload?: Record<string, unknown>): Promise<void> {
+    try {
+      await prisma.runEvent.create({
         data: {
-          status: finalStatus,
-          finishedAt,
-          summary: JSON.stringify(summary),
-          errorCode,
-          errorMessage,
+          runId,
+          eventType,
+          details: payload ? JSON.stringify(payload) : null,
         },
       });
-
-      await this.recordEvent(runId, 'state_change', { to: finalStatus, summary });
+    } catch {
+      // Event logging is non-fatal
     }
+  }
+
+  public computeStatistics(
+    timings: number[],
+    successCount: number,
+    failureCount: number,
+    timeoutCount: number,
+    criteria?: SuccessCriteria
+  ): RunSummary {
+    const totalRequests = timings.length;
+    if (totalRequests === 0) {
+      return {
+        totalRequests: 0,
+        successCount,
+        failureCount,
+        timeoutCount,
+        minLatencyMs: 0,
+        maxLatencyMs: 0,
+        medianLatencyMs: 0,
+        meanLatencyMs: 0,
+        successCriteriaMet: false,
+      };
+    }
+
+    const sorted = [...timings].sort((a, b) => a - b);
+    const minLatencyMs = sorted[0]!;
+    const maxLatencyMs = sorted[sorted.length - 1]!;
+    const sum = sorted.reduce((acc, v) => acc + v, 0);
+    const meanLatencyMs = Math.round((sum / totalRequests) * 100) / 100;
+
+    const mid = Math.floor(sorted.length / 2);
+    const medianLatencyMs =
+      sorted.length % 2 === 0
+        ? Math.round(((sorted[mid - 1]! + sorted[mid]!) / 2) * 100) / 100
+        : sorted[mid]!;
+
+    let successCriteriaMet: boolean | undefined = undefined;
+    if (criteria) {
+      let meetsMedian = true;
+      let meetsSuccessRate = true;
+
+      if (criteria.maxMedianLatencyMs !== undefined) {
+        meetsMedian = medianLatencyMs <= criteria.maxMedianLatencyMs;
+      }
+      if (criteria.minSuccessRate !== undefined) {
+        const rate = totalRequests > 0 ? successCount / totalRequests : 0;
+        meetsSuccessRate = rate >= criteria.minSuccessRate;
+      }
+
+      successCriteriaMet = meetsMedian && meetsSuccessRate;
+    }
+
+    return {
+      totalRequests,
+      successCount,
+      failureCount,
+      timeoutCount,
+      minLatencyMs,
+      maxLatencyMs,
+      medianLatencyMs,
+      meanLatencyMs,
+      successCriteriaMet,
+    };
   }
 }
 

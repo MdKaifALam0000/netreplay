@@ -8,6 +8,7 @@ import type {
   HealthResponse,
   V1HealthResponse,
   EnginesResponse,
+  EngineInfo,
   ToxiproxyEngineInfo,
   Profile,
   CreateProfileInput,
@@ -126,6 +127,7 @@ export const apiClient = {
 
   // Engines
   getEngines: () => request<EnginesResponse>('/api/v1/engines'),
+  getEngine: (id: string) => request<EngineInfo>(`/api/v1/engines/${id}`),
   getToxiproxyEngine: () => request<ToxiproxyEngineInfo>('/api/v1/engines/toxiproxy'),
 
   // Profiles
@@ -214,4 +216,151 @@ export const apiClient = {
     request<Minimization>(`/api/v1/minimizations/${id}/cancel`, {
       method: 'POST',
     }),
+
+  // Benchmarks
+  listBenchmarkScenarios: () =>
+    request<{ scenarios: import('../types/api').BenchmarkScenarioDefinition[] }>(
+      '/api/v1/benchmarks/scenarios'
+    ),
+
+  getBenchmarkScenario: (id: string) =>
+    request<import('../types/api').BenchmarkScenarioDefinition>(
+      `/api/v1/benchmarks/scenarios/${id}`
+    ),
+
+  startBenchmark: (input: import('../types/api').StartBenchmarkInput) =>
+    request<import('../types/api').BenchmarkRun>('/api/v1/benchmarks/runs', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+
+  listBenchmarkRuns: (query: { page?: number; limit?: number; scenarioId?: string; status?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (query.page) params.set('page', String(query.page));
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.scenarioId) params.set('scenarioId', query.scenarioId);
+    if (query.status) params.set('status', query.status);
+    const qs = params.toString();
+    return request<{
+      items: import('../types/api').BenchmarkRun[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/api/v1/benchmarks/runs${qs ? `?${qs}` : ''}`);
+  },
+
+  getBenchmarkRun: (id: string) =>
+    request<import('../types/api').BenchmarkRun>(`/api/v1/benchmarks/runs/${id}`),
+
+  getBenchmarkTrials: (id: string) =>
+    request<import('../types/api').BenchmarkTrial[]>(`/api/v1/benchmarks/runs/${id}/trials`),
+
+  getBenchmarkJsonReport: (id: string) =>
+    request<{ run: import('../types/api').BenchmarkRun; trials: import('../types/api').BenchmarkTrial[]; summary: any }>(
+      `/api/v1/benchmarks/runs/${id}/report?format=json`
+    ),
+
+  getBenchmarkMarkdownReport: async (id: string): Promise<string> => {
+    const baseUrl = getBaseUrl();
+    const res = await fetch(`${baseUrl}/api/v1/benchmarks/runs/${id}/report?format=markdown`);
+    if (!res.ok) {
+      throw new ApiClientError(`Failed to fetch markdown report`, res.status);
+    }
+    return await res.text();
+  },
+
+  cancelBenchmarkRun: (id: string) =>
+    request<import('../types/api').BenchmarkRun>(`/api/v1/benchmarks/runs/${id}/cancel`, {
+      method: 'POST',
+    }),
+
+  // Failure Diagnosis & Root-Cause Analysis
+  diagnoseRun: (runId: string, options: { forceRegenerate?: boolean; baselineRunId?: string } = {}) =>
+    request<import('../types/api').DiagnosisResponse>(`/api/v1/runs/${runId}/diagnose`, {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+
+  getRunDiagnosis: (runId: string) =>
+    request<import('../types/api').DiagnosisResponse>(`/api/v1/runs/${runId}/diagnosis`),
+
+  getRunDiagnoses: (runId: string) =>
+    request<import('../types/api').DiagnosisResponse[]>(`/api/v1/runs/${runId}/diagnoses`),
+
+  // Scenarios (Step 12)
+  listScenarios: async (query: import('../types/api').ListScenariosQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.category) params.set('category', query.category);
+    if (query.tag) params.set('tag', query.tag);
+    if (query.engine) params.set('engine', query.engine);
+    const qs = params.toString();
+    const res = await request<any>(`/api/v1/scenarios${qs ? `?${qs}` : ''}`);
+    return (Array.isArray(res) ? res : res?.scenarios || []) as import('../types/api').ScenarioResponse[];
+  },
+
+  getScenario: (id: string) =>
+    request<import('../types/api').ScenarioResponse>(`/api/v1/scenarios/${id}`),
+
+  validateScenario: (id: string, overrides?: import('../types/api').ScenarioOverrides) =>
+    request<import('../types/api').ScenarioValidationResult>(`/api/v1/scenarios/${id}/validate`, {
+      method: 'POST',
+      body: JSON.stringify({ overrides }),
+    }),
+
+  executeScenario: (id: string, overrides?: import('../types/api').ScenarioOverrides) =>
+    request<import('../types/api').Run>(`/api/v1/scenarios/${id}/runs`, {
+      method: 'POST',
+      body: JSON.stringify({ overrides }),
+    }),
+
+  saveScenarioAsProfile: (
+    id: string,
+    body: { name?: string; description?: string; overrides?: import('../types/api').ScenarioOverrides } = {}
+  ) =>
+    request<import('../types/api').Profile>(`/api/v1/scenarios/${id}/save-profile`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Comparisons (Step 13)
+  createComparison: (body: import('../types/api').CreateComparisonBody) =>
+    request<import('../types/api').ComparisonResponse>('/api/v1/comparisons', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getComparison: (id: string) =>
+    request<import('../types/api').ComparisonResponse>(`/api/v1/comparisons/${id}`),
+
+  listComparisons: (query: import('../types/api').ListComparisonsQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.runId) params.set('runId', query.runId);
+    if (query.mode) params.set('mode', query.mode);
+    if (query.classification) params.set('classification', query.classification);
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.page) params.set('page', String(query.page));
+    const qs = params.toString();
+    return request<{
+      items: import('../types/api').ComparisonResponse[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+    }>(`/api/v1/comparisons${qs ? `?${qs}` : ''}`);
+  },
+
+  getRunComparisons: (runId: string) =>
+    request<{ comparisons: import('../types/api').ComparisonResponse[] }>(`/api/v1/runs/${runId}/comparisons`),
+
+  getComparisonMarkdownReport: async (id: string): Promise<string> => {
+    const baseUrl = getBaseUrl();
+    const res = await fetch(`${baseUrl}/api/v1/comparisons/${id}/report?format=markdown`);
+    if (!res.ok) {
+      throw new ApiClientError('Failed to fetch markdown comparison report', res.status);
+    }
+    return await res.text();
+  },
 };
+
+

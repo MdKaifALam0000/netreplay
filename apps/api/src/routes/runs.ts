@@ -1,6 +1,7 @@
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { runService } from '../services/run-service.js';
+import { diagnosisService } from '../services/diagnosis/index.js';
 import {
   StartRunSchema,
   RunResponseSchema,
@@ -9,6 +10,10 @@ import {
   RunEventResponseSchema,
 } from '../schemas/run.js';
 import { IdParamSchema, ErrorResponseSchema } from '../schemas/common.js';
+import {
+  DiagnosisResponseSchema,
+  DiagnoseRunBodySchema,
+} from '../schemas/diagnosis.js';
 
 export const runRoutes: FastifyPluginAsyncZod = async (app) => {
   // Start an experiment run
@@ -164,6 +169,72 @@ export const runRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, res) => {
       const cancelled = await runService.cancel(req.params.id);
       return res.status(200).send(cancelled);
+    }
+  );
+
+  // Generate or regenerate failure diagnosis
+  app.post(
+    '/api/v1/runs/:id/diagnose',
+    {
+      schema: {
+        tags: ['Diagnosis'],
+        summary: 'Generate or regenerate failure diagnosis',
+        description:
+          'Runs the deterministic diagnosis engine on persisted experiment results and returns structured, evidence-backed findings and hypotheses.',
+        params: IdParamSchema,
+        body: DiagnoseRunBodySchema.optional(),
+        response: {
+          200: DiagnosisResponseSchema,
+          404: ErrorResponseSchema,
+        },
+      },
+    },
+    async (req, res) => {
+      const diagnosis = await diagnosisService.diagnose(req.params.id, req.body || {});
+      return res.status(200).send(diagnosis);
+    }
+  );
+
+  // Retrieve latest diagnosis for a run
+  app.get(
+    '/api/v1/runs/:id/diagnosis',
+    {
+      schema: {
+        tags: ['Diagnosis'],
+        summary: 'Retrieve latest failure diagnosis',
+        description:
+          'Retrieves the most recent diagnosis record for the experiment run. Returns 404 if no diagnosis has been generated yet.',
+        params: IdParamSchema,
+        response: {
+          200: DiagnosisResponseSchema,
+          404: ErrorResponseSchema,
+        },
+      },
+    },
+    async (req, res) => {
+      const diagnosis = await diagnosisService.getLatest(req.params.id);
+      return res.status(200).send(diagnosis);
+    }
+  );
+
+  // List diagnosis history
+  app.get(
+    '/api/v1/runs/:id/diagnoses',
+    {
+      schema: {
+        tags: ['Diagnosis'],
+        summary: 'List diagnosis audit history',
+        description: 'Returns all historical versions of diagnosis records generated for this run.',
+        params: IdParamSchema,
+        response: {
+          200: z.array(DiagnosisResponseSchema),
+          404: ErrorResponseSchema,
+        },
+      },
+    },
+    async (req, res) => {
+      const history = await diagnosisService.listHistory(req.params.id);
+      return res.status(200).send(history);
     }
   );
 };

@@ -43,12 +43,13 @@ export const ProfilesPage: React.FC = () => {
   const [formDescription, setFormDescription] = useState('');
   const [formRequestCount, setFormRequestCount] = useState(10);
   const [formTimeoutMs, setFormTimeoutMs] = useState(5000);
-  const [formFaultType, setFormFaultType] = useState<'latency' | 'timeout' | 'bandwidth' | 'reset'>('latency');
+  const [formFaultType, setFormFaultType] = useState<'latency' | 'timeout' | 'bandwidth' | 'reset' | 'packet_loss'>('latency');
   const [formLatencyMs, setFormLatencyMs] = useState(250);
   const [formJitterMs, setFormJitterMs] = useState(25);
   const [formTimeoutDuration, setFormTimeoutDuration] = useState(1000);
   const [formBandwidthRate, setFormBandwidthRate] = useState(100);
-  const [formStream, setFormStream] = useState<'downstream' | 'upstream'>('downstream');
+  const [formLossPercentage, setFormLossPercentage] = useState(10);
+  const [formStream, setFormStream] = useState<'downstream' | 'upstream' | 'both'>('downstream');
   const [formTags, setFormTags] = useState('smoke, demo');
 
   const { data, isLoading, error } = useProfiles({ limit: 50, tag: tagFilter || undefined });
@@ -76,6 +77,7 @@ export const ProfilesPage: React.FC = () => {
     setFormJitterMs(25);
     setFormTimeoutDuration(1000);
     setFormBandwidthRate(100);
+    setFormLossPercentage(10);
     setFormStream('downstream');
     setFormTags('smoke, demo');
   };
@@ -94,7 +96,8 @@ export const ProfilesPage: React.FC = () => {
     setFormTags(p.tags?.join(', ') || '');
     if (p.faults && p.faults.length > 0) {
       const f = p.faults[0];
-      setFormFaultType(f.type === 'reset_peer' ? 'reset' : f.type);
+      const normalizedType = f.type === 'reset_peer' ? 'reset' : f.type;
+      setFormFaultType(normalizedType);
       setFormStream(f.stream || 'downstream');
       if (f.type === 'latency') {
         setFormLatencyMs(f.latencyMs);
@@ -103,6 +106,8 @@ export const ProfilesPage: React.FC = () => {
         setFormTimeoutDuration(f.timeoutMs);
       } else if (f.type === 'bandwidth') {
         setFormBandwidthRate(f.rateKbps);
+      } else if (f.type === 'packet_loss') {
+        setFormLossPercentage(f.lossPercentage);
       }
     }
   };
@@ -129,6 +134,14 @@ export const ProfilesPage: React.FC = () => {
       return [{
         type: 'bandwidth' as const,
         rateKbps: Number(formBandwidthRate),
+        stream: formStream,
+        toxicity: 1.0,
+      }];
+    }
+    if (formFaultType === 'packet_loss') {
+      return [{
+        type: 'packet_loss' as const,
+        lossPercentage: Number(formLossPercentage),
         stream: formStream,
         toxicity: 1.0,
       }];

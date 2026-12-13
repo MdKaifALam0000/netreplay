@@ -61,15 +61,12 @@ async function main() {
       return;
     }
 
-    console.log(`[!] Found ${toxics.length} active fault(s) on '${targetProxy}':`);
-    for (const toxic of toxics) {
-      console.log(`    - ${toxic.name} (${toxic.type}, stream=${toxic.stream}, toxicity=${toxic.toxicity})`);
+    const removed = await adapter.clearFaults(targetProxy);
+    const remaining = await adapter.client.listToxics(targetProxy);
+    if (remaining.some(t => ToxiproxyAdapter.isManagedFault(t.name))) {
+      throw new Error('Managed faults remain after cleanup');
     }
-
-    console.log(`[*] Removing active faults...`);
-    const removedCount = await adapter.clearFaults(targetProxy);
-    console.log(`[+] Successfully removed ${removedCount} fault(s).`);
-    console.log(`[+] Proxy '${targetProxy}' has been restored to clean baseline state.`);
+    console.log('[+] Removed %d NetReplay faults. Left %d unrelated faults untouched.', removed, remaining.length);
   } catch (err) {
     console.error(`[!] Error while clearing faults: ${err.message}`);
     process.exitCode = 1;

@@ -6,7 +6,8 @@ import {
   ListProfilesQuery,
   CreateProfileSchema,
 } from '../schemas/profile.js';
-import { NotFoundError, ConflictError } from '../errors/api-error.js';
+import { NotFoundError, ConflictError, BadRequestError } from '../errors/api-error.js';
+import { engineRegistry } from '../engines/index.js';
 
 function formatProfile(record: any): ProfileResponse {
   const parsedConfig = JSON.parse(record.config);
@@ -31,6 +32,18 @@ function formatProfile(record: any): ProfileResponse {
 export class ProfileService {
   async create(input: CreateProfileInput): Promise<ProfileResponse> {
     const validated = CreateProfileSchema.parse(input);
+
+    if (!engineRegistry.has(validated.engine)) {
+      throw new BadRequestError(`Fault engine '${validated.engine}' is not registered`);
+    }
+
+    const engine = engineRegistry.get(validated.engine);
+    for (const fault of validated.faults) {
+      const result = engine.validateFault(fault as any);
+      if (!result.valid) {
+        throw new BadRequestError(`Invalid fault for engine '${validated.engine}': ${result.errors.join('; ')}`);
+      }
+    }
 
     const configPayload = {
       target: validated.target,
@@ -127,6 +140,18 @@ export class ProfileService {
     };
 
     const validated = CreateProfileSchema.parse(mergedData);
+
+    if (!engineRegistry.has(validated.engine)) {
+      throw new BadRequestError(`Fault engine '${validated.engine}' is not registered`);
+    }
+
+    const engine = engineRegistry.get(validated.engine);
+    for (const fault of validated.faults) {
+      const result = engine.validateFault(fault as any);
+      if (!result.valid) {
+        throw new BadRequestError(`Invalid fault for engine '${validated.engine}': ${result.errors.join('; ')}`);
+      }
+    }
 
     const configPayload = {
       target: validated.target,

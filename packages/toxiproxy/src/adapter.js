@@ -61,6 +61,10 @@ function isEquivalentListenAddress(addr1, addr2) {
 }
 
 export class ToxiproxyAdapter {
+  static isManagedFault(name) {
+    return /^nr-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(name);
+  }
+
   /**
    * @param {ToxiproxyClient | object} [clientOrOptions]
    */
@@ -192,16 +196,9 @@ export class ToxiproxyAdapter {
     try {
       const existing = await this.client.getToxic(proxyName, toxicPayload.name);
       if (existing) {
-        // Check if configuration matches
-        const typeMatches = existing.type === toxicPayload.type;
-        const streamMatches = existing.stream === toxicPayload.stream;
-        if (typeMatches && streamMatches) {
-          // Update attributes on matching toxic instead of erroring
-          return await this.client.updateToxic(proxyName, toxicPayload.name, toxicPayload);
-        }
+        // A matching type and stream do not establish ownership.
         throw new ToxiproxyConflictError(
-          `Toxic '${toxicPayload.name}' already exists on proxy '${proxyName}' with differing type/stream ` +
-          `(existing: ${existing.type}/${existing.stream}, new: ${toxicPayload.type}/${toxicPayload.stream})`,
+          "Toxic already exists on this proxy",
           toxicPayload.name
         );
       }
@@ -236,17 +233,20 @@ export class ToxiproxyAdapter {
   }
 
   /**
-   * Clears all active toxics from a specific proxy without affecting other proxies
+   * Clears explicitly selected or reserved NetReplay toxics from a specific proxy without affecting other proxies
    * or resetting the entire engine.
    *
    * @param {string} proxyName
    * @returns {Promise<number>} Count of removed toxics
    */
-  async clearFaults(proxyName) {
+  async clearFaults(proxyName, ownedNames) {
     const toxics = await this.client.listToxics(proxyName);
     let removedCount = 0;
 
     for (const toxic of toxics) {
+      // Only startup recovery and the operator reset command use the reserved namespace.
+      if (ownedNames ? !ownedNames.has(toxic.name) :
+          !ToxiproxyAdapter.isManagedFault(toxic.name)) continue;
       try {
         await this.client.removeToxic(proxyName, toxic.name);
         removedCount++;

@@ -1,0 +1,422 @@
+================================================================================
+                               NETREPLAY
+             Network Failure Reproduction & Chaos Engineering Platform
+================================================================================
+
+1. EXECUTIVE SUMMARY & PROJECT IDENTITY
+--------------------------------------------------------------------------------
+NetReplay is an open-source, production-grade network failure reproduction and
+chaos engineering engine. It enables software engineers, site reliability
+engineers (SREs), QA teams, and researchers to simulate, capture, reliably
+replay, automatically minimize, and statistically diagnose complex distributed
+system network faults—such as downstream/upstream latency, jitter, packet loss,
+bandwidth throttling, TCP connection resets, and timeouts.
+
+Unlike traditional chaos engineering tools that inject destructive, untracked,
+or uncoordinated faults into systems, NetReplay provides a deterministic,
+reproducible, and evidence-based test harness with guaranteed cleanup,
+statistical rigor, and zero cloud or AI dependencies.
+
+
+2. WHAT IS THE PROBLEM? (THE CHALLENGES OF DISTRIBUTED NETWORKING)
+--------------------------------------------------------------------------------
+Modern applications rely heavily on distributed microservices, third-party APIs,
+cloud datastores, and message brokers communicating over physical and virtual
+networks. In distributed systems, the network is never truly reliable, yet testing
+network failures remains one of the hardest challenges in software engineering.
+
+The primary problems NetReplay tackles:
+
+a) The "Heisenbug" Dilemma in Distributed Systems:
+   Network glitches—such as a 300ms packet latency spike, an abrupt TCP RST
+   (connection reset), or bandwidth starvation—often trigger intermittent,
+   transient application failures that disappear as soon as an engineer tries
+   to inspect them. These non-deterministic bugs waste hundreds of hours of
+   developer investigation.
+
+b) The "Toxic Leak" and Environmental Contamination Problem:
+   Many chaos tools inject network rules (via proxies, iptables, or traffic
+   shapers) but fail to guarantee their removal when a test crashes, times out,
+   or is cancelled by the user. These "lingering toxics" poison the development
+   or CI environment, causing all subsequent tests to fail with ghost errors.
+
+c) Compound Fault Ambiguity:
+   Real-world production incidents rarely result from a single clean fault.
+   Typically, multiple degradations occur simultaneously (e.g., 200ms latency +
+   50ms jitter + a 256kbps throttle + intermittent packet drops). Engineers
+   struggle to determine which specific fault actually caused the application
+   deadline to slip or the circuit breaker to trip, versus which faults were
+   completely harmless or redundant.
+
+d) Lack of Exact Replayability:
+   When an integration test fails in CI or staging due to a network anomaly,
+   developers have no way to snapshot the exact network conditions that existed
+   at the moment of failure and replay them locally to reproduce and fix the bug.
+
+e) Misattributing Application Overhead vs. Network Overhead:
+   Without an isolated baseline, teams cannot distinguish between delays caused
+   by the testing proxy itself, application-level garbage collection/processing,
+   and the injected network degradation.
+
+f) Clumsy CI/CD Integration and Arbitrary Sleep Scripts:
+   Most teams test network resilience using ad-hoc shell scripts with arbitrary
+   `sleep` calls, brittle bash commands, or complex third-party cloud services.
+   There is rarely a unified, headless tool that returns deterministic POSIX exit
+   codes and machine-readable failure reports suitable for CI/CD gates.
+
+
+3. WHAT PROBLEM DID NETREPLAY SOLVE? (THE VALUE DELIVERED)
+--------------------------------------------------------------------------------
+NetReplay completely resolves these distributed testing challenges by providing:
+
+1) Deterministic Network Fault Simulation:
+   Accurately injects specific, bounded network conditions (latency, jitter,
+   packet loss, bandwidth limits, TCP resets, timeouts) against HTTP/TCP targets.
+
+2) Guaranteed Automatic Fault Cleanup:
+   Enforces teardown within guaranteed `finally` execution blocks. If an engine
+   ever fails to clean up, NetReplay explicitly marks the run as CLEANUP_FAILED
+   and halts further executions, preventing poisoned test environments.
+
+3) Automated Failure Minimization (Delta-Debugging):
+   Implements an automated delta-debugging algorithm that strips out redundant
+   network faults from complex compound failures, isolating the smallest,
+   simplest configuration that still triggers the failure (e.g., reducing a
+   3-fault scenario down to the single responsible 350ms latency fault).
+
+4) Evidence-Based Root Cause Diagnosis (Zero AI Required):
+   A deterministic, rule-based diagnostic engine analyzes experiment results,
+   correlating errors to active fault windows and separating confirmed empirical
+   facts from ranked hypotheses without relying on third-party AI APIs.
+
+5) Statistical Experiment Comparison & Regression Detection:
+   Executes formal non-parametric statistical hypothesis testing (Mann-Whitney U
+   test, Two-Proportion Z-Test) and R-7 percentile calculations to detect
+   performance regressions across builds with mathematical rigor.
+
+6) Immutable Configuration Snapshots & 1-Click Replay:
+   Every run records an immutable snapshot of all fault parameters, engine
+   versions, and target configurations. Any past experiment can be re-executed
+   with exact fidelity at any time.
+
+7) Pluggable Backend Architecture:
+   Supports multiple underlying network engines—from Shopify Toxiproxy (L4/L7
+   TCP proxying) to Linux kernel `tc netem` (kernel packet loss/delay) and
+   in-memory mock engines—behind a unified, strongly typed API.
+
+8) Headless CLI & CI/CD Regression Gating:
+   A lightweight, zero-dependency CLI (`netreplay`) that plugs directly into
+   GitHub Actions, GitLab CI, or local terminals, halting builds when latency
+   ceilings or expected failure reproduction rates are breached.
+
+
+4. HOW HAS NETREPLAY SOLVED IT? (SYSTEM ARCHITECTURE & WORKFLOW)
+--------------------------------------------------------------------------------
+NetReplay is structured as a multi-tier, modular platform designed around safety,
+isolation, and determinism.
+
++------------------------------------------------------------------------------+
+|                                HOST MACHINE                                  |
+|                                                                              |
+|  [ React Web Dashboard ]               [ NetReplay CLI ]                     |
+|  Port :5173 (Vite + React 18)          packages/cli/bin/netreplay.js         |
+|  - Real-time telemetry charts          - Zero external CLI dependencies      |
+|  - Experiment composer                 - POSIX exit codes (0 to 6)           |
+|  - Failure minimizer views             - Machine-readable JSON output        |
+|               |                                       |                      |
+|               +-------------------+-------------------+                      |
+|                                   | HTTP REST (127.0.0.1:3100)               |
+|                                   v                                          |
+|  +------------------------------------------------------------------------+  |
+|  |                 Fastify REST API (`apps/api`)                          |  |
+|  |  - Mutual exclusion concurrency lock (1 active experiment per proxy)   |  |
+|  |  - Strict anti-SSRF relative path whitelisting                         |  |
+|  |  - SQLite database persistence via Prisma ORM                          |  |
+|  |  - OpenAPI / Swagger documentation at /docs                            |  |
+|  |  - Zod request schema validation & Pino logger redaction               |  |
+|  +-----------------------------------+------------------------------------+  |
+|                                      |                                       |
+|                                      v                                       |
+|  +------------------------------------------------------------------------+  |
+|  |                    Pluggable Engine Registry Subsystem                 |  |
+|  |  - Common `FaultEngine` interface (health, capabilities, validate,     |  |
+|  |    captureState, applyFault, removeFault, restoreState, clearAll)      |  |
+|  |  - Backends: ToxiproxyEngine (default), TcNetemEngine, MockFaultEngine |  |
+|  +-----------------------------------+------------------------------------+  |
++--------------------------------------|---------------------------------------+
+                                       |
+               Private Docker Network  | HTTP Control (:8474) & Proxied (:8666)
+                                       v
++------------------------------------------------------------------------------+
+| DOCKER BRIDGE NETWORK (`netreplay-network`)                                  |
+|                                                                              |
+|  +--------------------------+              +------------------------------+  |
+|  |   netreplay-toxiproxy    |   TCP Fwd    |    netreplay-test-target     |  |
+|  |   (ghcr.io/shopify/      |------------->|    (Deterministic Node HTTP) |  |
+|  |    toxiproxy:2.12.0)     |              |    Port :3000                |  |
+|  |   Control: :8474         |              |    Endpoints:                |  |
+|  |   Proxy Listener: :8666  |              |    /health, /ok, /slow,      |  |
+|  +--------------------------+              |    /status/:code, /large     |  |
+|                                            +------------------------------+  |
++------------------------------------------------------------------------------+
+
+Key Subsystem Workflows:
+
+A) Experiment Execution Lifecycle:
+   1. Preflight Validation: Verifies that the requested engine is registered,
+      healthy, and supports the requested fault types and boundaries.
+   2. Mutex Lock Acquisition: Fastify API checks if an experiment is already
+      running on the target proxy; concurrent runs are rejected with HTTP 409.
+   3. Baseline Capture: The engine captures the pre-existing state snapshot.
+   4. Fault Application: Injects the normalized fault configuration.
+   5. Workload Dispatch: NetReplay dispatches HTTP probes through the proxied
+      listener (`:8666`) while recording high-resolution timestamps, round-trip
+      latencies, status codes, and error signatures.
+   6. Guaranteed Teardown: In a `finally` block, the engine removes the faults
+      and restores the baseline state. If teardown fails, `CLEANUP_FAILED` is
+      logged and flagged to prevent hidden poisoning.
+   7. Statistical Aggregation: Calculates P50 (median), P90, P95, mean, min,
+      max, standard deviation, and interquartile range using R-7 linear
+      interpolation.
+
+B) Failure Minimization Engine (Delta-Debugging):
+   When an application fails under a compound set of faults (e.g. latency +
+   bandwidth + jitter), the minimizer:
+   1. Establishes that the compound fault reproduces the target failure predicate
+      (e.g., error rate >= 80% or timeout).
+   2. Runs 1-minimal component reduction: tests subsets with individual faults
+      removed. If removing a fault still reproduces the failure, that fault is
+      discarded as redundant.
+   3. Runs parameter minimization: performs binary/step search on numeric
+      parameters (e.g., lowering latency from 500ms down to 250ms) to find the
+      minimal threshold required to trigger the failure.
+   4. Conducts multi-trial verification to confirm reproduction stability.
+
+C) Evidence-Based Failure Diagnosis (Rules A through G):
+   The diagnosis engine executes 7 deterministic rules over the experiment logs:
+   - Rule A: Latency-to-deadline correlation (comparing against clean baseline).
+   - Rule B: TCP Connection reset verification (matching RST socket errors).
+   - Rule C: Granular timeout classification (client deadline vs. server delay).
+   - Rule D: HTTP 5xx response analysis and temporal window matching.
+   - Rule E: Bandwidth throttle serialization delay and throughput slowdown.
+   - Rule F: Reproduction rate stability and toxic probability analysis.
+   - Rule G: Engine cleanup failure alerting and manual recovery steps.
+   Outputs confirmed empirical observations separately from ranked hypotheses,
+   adhering to an anti-hallucination policy.
+
+D) Experiment Comparison & Regression Engine:
+   Supports 5 comparative modes:
+   - `baseline_vs_faulted`: Calculates exact empirical degradation from a fault.
+   - `before_vs_after`: Asserts if a new code commit regressed under load.
+   - `original_vs_replay`: Measures replay fidelity of a past incident.
+   - `minimization`: Asserts fault reduction between compound and minimal runs.
+   - `benchmark_regression`: Monitors proxy overhead drift over time.
+   Uses Mann-Whitney U tests for continuous latencies and Two-Proportion Z-tests
+   for error rates.
+
+
+5. COMPLETE TECH STACK USED
+--------------------------------------------------------------------------------
+NetReplay is engineered as a modern TypeScript/Node.js monorepo with clean
+separation between services, libraries, and applications:
+
+A) BACKEND API (`apps/api`):
+   - Runtime: Node.js (>=20.0.0 LTS, ES Modules)
+   - Web Framework: Fastify v5 (v5.2.1) - high-performance asynchronous HTTP
+   - Schema Validation: Zod (v3.24.2) + fastify-type-provider-zod (v4.0.2)
+   - API Documentation: OpenAPI 3.0 via @fastify/swagger (v9.4.2) & Swagger UI
+   - Database & ORM: Prisma ORM (v6.4.0) with SQLite database (`dev.db`)
+   - Security Plugins: @fastify/cors (v10.0.2), Pino logging redaction
+   - Development Tooling: `tsx` (v4.19.3) for hot-reload TypeScript execution
+
+B) FRONTEND WEB DASHBOARD (`apps/web`):
+   - Framework: React 18 (v18.3.1)
+   - Build Tool / Bundler: Vite 6 (v6.1.0) with @vitejs/plugin-react
+   - Language: TypeScript (v5.7.3)
+   - Styling: Tailwind CSS (v3.4.17), PostCSS, Autoprefixer, tailwind-merge, clsx
+   - Icons: Lucide React (v0.475.0)
+   - Data Fetching & Caching: TanStack React Query v5 (v5.66.0) with polling
+   - Data Visualizations: Recharts (v2.15.1) - responsive SVG timelines & charts
+   - Routing: React Router DOM v6 (v6.28.2)
+   - Forms & Input Validation: React Hook Form (v7.54.2) + @hookform/resolvers
+
+C) COMMAND LINE INTERFACE (`packages/cli`):
+   - Executable: `netreplay` (`packages/cli/bin/netreplay.js`)
+   - Architecture: Zero external runtime dependencies; uses native Node.js
+     built-in modules (`node:fetch`, `node:fs`, `node:child_process`, `node:path`)
+   - Output: Dual-mode (human-readable ANSI colored tables or pure raw JSON)
+   - Scriptability: POSIX exit codes (0 to 6)
+
+D) NETWORK FAULT ENGINES & ADAPTERS:
+   - Shopify Toxiproxy Engine (`packages/toxiproxy` & `ToxiproxyEngine`):
+     Battle-tested L4/L7 TCP proxy (Docker container `ghcr.io/shopify/toxiproxy:2.12.0`).
+     Controls downstream/upstream latency, jitter, timeout, bandwidth, and reset.
+   - Linux Traffic Control Engine (`TcNetemEngine`):
+     Direct Linux kernel network emulation via `/sbin/tc netem` (packet loss,
+     raw delay) running in isolated network namespaces with `CAP_NET_ADMIN`.
+   - Mock Fault Engine (`MockFaultEngine`):
+     In-memory deterministic test engine for unit testing and CI pipelines.
+
+E) DETERMINISTIC LOCAL TEST TARGET (`services/test-target`):
+   - Runtime: Node.js (Alpine container) using built-in `node:http`
+   - Endpoints:
+     * `GET /health`: Instant 200 health probe with uptime
+     * `GET /ok` or `/api/demo`: Instant 200 response with request ID reflection
+     * `GET /slow?ms=N`: Deterministic internal processing delay (0-5000ms)
+     * `GET /status/:code`: Deterministic HTTP status reflection (200-599)
+     * `GET /large?sizeKb=N`: Deterministic byte-stream generator (1-1024KB)
+
+F) TESTING, QUALITY ASSURANCE & CI/CD:
+   - Test Runners: Vitest (v3.0.5) for API, Web, and CLI; Node.js Native Test
+     Runner (`node --test`) for Toxiproxy package and integration tests
+   - Testing Libraries: @testing-library/react, @testing-library/jest-dom, jsdom
+   - Containerization: Docker & Docker Compose (multi-stage builds)
+   - Continuous Integration: GitHub Actions (`.github/workflows/ci.yml`)
+
+
+6. WHAT ARE ITS USES? (PRIMARY USE CASES)
+--------------------------------------------------------------------------------
+1) Microservice Chaos Engineering:
+   Test how your backend services react when downstream dependencies (payment
+   gateways, authentication services, third-party APIs) experience unexpected
+   slowness, connection drops, or timeouts.
+
+2) Validating Circuit Breakers, Retries, and Fallbacks:
+   Verify that your retry exponential backoff strategies and circuit breaker
+   libraries (e.g., resilience4j, Polly, opossum, istio) correctly trip, open,
+   and close without cascading failures.
+
+3) Automated CI/CD Regression Gating:
+   Run `netreplay ci run` in your GitHub Actions or GitLab pipelines to block
+   pull requests if a code modification introduces latency regressions or fails
+   to handle network faults properly.
+
+4) Incident Reproduction and Bug Post-Mortems:
+   When an incident occurs in production, take the telemetry (e.g. 400ms added
+   delay and 10% packet drops), save it as a NetReplay Profile, and run it
+   locally to reliably reproduce the exact conditions for bug fixing.
+
+5) Isolating Minimum Root Causes (Minimization):
+   When dealing with a complex failure triggered by multiple interacting network
+   anomalies, let the delta-debugging minimizer determine the exact minimal
+   subset of faults that triggers the bug.
+
+6) Offline and Local Resiliency Testing:
+   Test network failures without needing AWS, GCP, Azure, or paid chaos SaaS
+   platforms. NetReplay runs 100% locally and offline on your development machine.
+
+7) Benchmarking and Overhead Measurement:
+   Quantify the overhead of proxies and middleboxes in your networking pipeline
+   with microsecond-level accuracy using the built-in benchmark suite.
+
+
+7. PROJECT DIRECTORY STRUCTURE
+--------------------------------------------------------------------------------
+netreplay/
+├── apps/
+│   ├── api/                     # Fastify REST API, Engine Registry & DB
+│   │   ├── prisma/              # Prisma schema (SQLite dev.db) & migrations
+│   │   ├── src/
+│   │   │   ├── engines/         # Toxiproxy, TcNetem, and Mock engine backends
+│   │   │   ├── routes/          # REST API endpoints (/profiles, /runs, etc.)
+│   │   │   ├── schemas/         # Zod schemas for validation
+│   │   │   ├── services/        # ExperimentRunner, Minimizer, Diagnosis, etc.
+│   │   │   └── server.ts        # Fastify server bootstrap
+│   │   └── Dockerfile           # Multi-stage production container for API
+│   │
+│   └── web/                     # React 18 Web Dashboard (Vite SPA)
+│       ├── src/
+│       │   ├── components/      # UI components (charts, tables, modals)
+│       │   ├── pages/           # Overview, Profiles, Runs, Minimization, etc.
+│       │   └── App.tsx          # Router configuration
+│       └── Dockerfile           # Multi-stage Nginx container for Dashboard
+│
+├── packages/
+│   ├── cli/                     # Production CLI (`netreplay`)
+│   │   ├── bin/netreplay.js     # CLI entry point
+│   │   └── src/                 # Commands: run, doctor, ci, compare, etc.
+│   │
+│   └── toxiproxy/               # Low-level Toxiproxy client and adapter
+│       └── src/                 # Client, adapter, validation, and errors
+│
+├── services/
+│   └── test-target/             # Deterministic local HTTP target service
+│       └── server.js            # Node HTTP server (/health, /ok, /slow, etc.)
+│
+├── scripts/
+│   ├── check-setup.mjs          # Preflight environment diagnostic
+│   ├── smoke-test.mjs           # Live fault-injection smoke test
+│   ├── reset-faults.mjs         # Emergency fault cleanup utility
+│   ├── verify-api-e2e.mjs       # 14-stage comprehensive E2E validation test
+│   └── run-benchmarks.mjs       # Research-grade benchmark suite
+│
+├── docker-compose.yml           # Multi-container orchestration
+├── netreplay-ci.json            # CI regression testing configuration
+└── package.json                 # Monorepo root npm workspace configuration
+
+
+8. HOW TO RUN THE PROJECT (QUICKSTART REFERENCE)
+--------------------------------------------------------------------------------
+Prerequisites:
+- Node.js >= 20.0.0 LTS
+- Docker and Docker Compose (for Toxiproxy and isolated services)
+
+Step-by-Step Instructions:
+
+1. Clone and Install Dependencies:
+   npm install
+
+2. Run Preflight Diagnostic Check:
+   npm run check:setup
+
+3. Start Background Infrastructure (Toxiproxy & Test Target):
+   npm run up
+   # Or: docker compose up -d test-target toxiproxy
+
+4. Initialize the SQLite Database:
+   npm run prisma:generate
+   npm run prisma:migrate
+
+5. Start the Services in Separate Terminals:
+   Terminal 1 (Fastify API):
+     npm run dev:api          -> http://127.0.0.1:3100 (Docs at /docs)
+
+   Terminal 2 (Web Dashboard):
+     npm run dev:web          -> http://127.0.0.1:5173
+
+6. Run the Live Smoke Test (+500ms fault confirmation):
+   npm run test:smoke
+
+7. Run the Full Test Suite:
+   npm test                   # Runs unit, api, web, and cli test suites
+
+8. Run Research-Grade Benchmarks:
+   npm run benchmark          # Measures overhead, timing accuracy & minimizer
+
+9. Execute via Command-Line Interface:
+   npm run cli -- doctor
+   npm run cli -- scenarios list
+   npm run cli -- scenarios run added_latency
+
+10. Emergency Fault Cleanup (if interrupted):
+    npm run clean:faults
+
+
+9. SECURITY & DEFENSIVE BOUNDARIES
+--------------------------------------------------------------------------------
+- Loopback Binding: All exposed ports (`3000`, `3100`, `5173`, `8474`, `8666`)
+  bind strictly to `127.0.0.1` and are never exposed to `0.0.0.0`.
+- Anti-SSRF Defense: Target paths must be relative paths starting with `/`.
+  External protocols (`http://`, `https://`) and internal cloud metadata IPs
+  (`169.254.169.254`) are strictly rejected.
+- Concurrency Mutex: Only one experiment is permitted on a proxy at any time.
+  Concurrent requests receive HTTP 409 Conflict.
+- Strict Body & Timeout Limits: 1MB maximum payload cap; 30s connection timeout.
+- Log Redaction: Pino logger automatically masks authorization headers & cookies.
+- No External Data Leakage: All diagnostic and benchmarking logic executes
+  locally without sending telemetry to external clouds or third parties.
+
+
+================================================================================
+                                 END OF OVERVIEW
+================================================================================

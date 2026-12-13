@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlayCircle,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
-import { useProfiles, useCreateProfile, useStartRun } from '../api/hooks';
-import type { CreateProfileInput, Fault } from '../types/api';
+import { useProfiles, useCreateProfile, useStartRun, useEngines } from '../api/hooks';
+import type { CreateProfileInput, Fault, FaultType } from '../types/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -19,8 +20,15 @@ export const ExperimentCreatePage: React.FC = () => {
   const { data: profilesData } = useProfiles();
   const profiles = profilesData?.items || [];
 
+  const { data: enginesData } = useEngines();
+  const engines = enginesData?.engines || [];
+
   const [mode, setMode] = useState<'profile' | 'custom'>(prefillProfileId ? 'profile' : 'custom');
   const [selectedProfileId, setSelectedProfileId] = useState(prefillProfileId);
+
+  // Engine selection
+  const [selectedEngineId, setSelectedEngineId] = useState('toxiproxy');
+  const selectedEngine = engines.find((e) => e.id === selectedEngineId) || engines[0];
 
   // Custom experiment form state
   const [name, setName] = useState('Dynamic Network Fault Run');
@@ -32,12 +40,13 @@ export const ExperimentCreatePage: React.FC = () => {
   const [targetEndpoint, setTargetEndpoint] = useState('/api/demo');
 
   // Fault selection
-  const [faultType, setFaultType] = useState<'latency' | 'timeout' | 'bandwidth' | 'reset'>('latency');
+  const [faultType, setFaultType] = useState<FaultType>('latency');
   const [stream, setStream] = useState<'downstream' | 'upstream'>('downstream');
   const [latencyMs, setLatencyMs] = useState(250);
   const [jitterMs, setJitterMs] = useState(20);
   const [timeoutMs, setTimeoutMs] = useState(2000);
   const [rateKbps, setRateKbps] = useState(250);
+  const [lossPercentage, setLossPercentage] = useState(10);
 
   const createProfile = useCreateProfile();
   const startRun = useStartRun();
@@ -45,6 +54,16 @@ export const ExperimentCreatePage: React.FC = () => {
   const navigate = useNavigate();
 
   const isSubmitting = createProfile.isPending || startRun.isPending;
+
+  // Auto-switch fault type if not supported by selected engine
+  useEffect(() => {
+    if (selectedEngine?.capabilities?.supportedFaultTypes) {
+      const supported = selectedEngine.capabilities.supportedFaultTypes;
+      if (!supported.includes(faultType)) {
+        setFaultType((supported[0] as FaultType) || 'latency');
+      }
+    }
+  }, [selectedEngineId, selectedEngine]);
 
   const buildFault = (): Fault => {
     if (faultType === 'latency') {
@@ -72,6 +91,14 @@ export const ExperimentCreatePage: React.FC = () => {
         toxicity: 1.0,
       };
     }
+    if (faultType === 'packet_loss') {
+      return {
+        type: 'packet_loss',
+        lossPercentage: Number(lossPercentage),
+        stream,
+        toxicity: 1.0,
+      };
+    }
     return {
       type: 'reset',
       stream,
@@ -91,11 +118,20 @@ export const ExperimentCreatePage: React.FC = () => {
           return;
         }
 
+        if (selectedEngine && !selectedEngine.healthy) {
+          toast({
+            title: 'Engine Unavailable',
+            message: `Selected engine "${selectedEngine.name}" is not operational: ${selectedEngine.healthMessage || 'Unavailable in current runtime.'}`,
+            type: 'error',
+          });
+          return;
+        }
+
         const fault = buildFault();
         const profilePayload: CreateProfileInput = {
           name: name.trim(),
           description: description.trim() || undefined,
-          engine: 'toxiproxy',
+          engine: selectedEngineId,
           target: {
             type: 'http',
             path: targetEndpoint,
@@ -104,7 +140,7 @@ export const ExperimentCreatePage: React.FC = () => {
           requestCount: Number(requestCount),
           requestTimeoutMs: Number(requestTimeoutMs),
           faults: [fault],
-          tags: ['dashboard', faultType],
+          tags: ['dashboard', selectedEngineId, faultType],
         };
 
         const created = await createProfile.mutateAsync(profilePayload);
@@ -194,7 +230,7 @@ export const ExperimentCreatePage: React.FC = () => {
               </Card>
             ) : (
               <div className="space-y-4">
-                <Card title="Experiment Specifications" description="Name and test configuration">
+                <Card title="Experiment Specifications" description="Name, target, and backend engine">
                   <div className="space-y-4">
                     <Input
                       label="Experiment Name"
@@ -209,6 +245,62 @@ export const ExperimentCreatePage: React.FC = () => {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                     />
+
+                    {/* Engine Backend Selection */}
+                    <div>
+                      <label className="text-xs font-medium text-zinc-300 block mb-1.5">
+                        Pluggable Fault Engine Backend
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {engines.map((eng) => (
+                          <div
+                            key={eng.id}
+                            onClick={() => setSelectedEngineId(eng.id)}
+                            className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                              selectedEngineId === eng.id
+                                ? 'border-indigo-500 bg-indigo-950/30 shadow-sm'
+                                : 'border-surface-border bg-surface hover:border-zinc-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-zinc-100">{eng.name}</span>
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium border ${
+                                  eng.healthy
+                                    ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
+                                    : 'bg-amber-950/60 text-amber-400 border-amber-800/60'
+                                }`}
+                              >
+                                {eng.healthy ? 'Available' : 'Unavailable'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-400 mt-1 line-clamp-2">{eng.description}</p>
+                            {eng.capabilities && (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {eng.capabilities.supportedFaultTypes.map((ft) => (
+                                  <span
+                                    key={ft}
+                                    className="text-[9px] font-mono px-1 py-0.2 rounded bg-zinc-800 text-zinc-300"
+                                  >
+                                    {ft}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {selectedEngine && !selectedEngine.healthy && (
+                        <div className="p-2.5 rounded-lg bg-amber-950/30 border border-amber-800/50 text-amber-300 text-xs flex items-start gap-2 mt-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-semibold block">Engine Offline / Unavailable:</span>
+                            <span>{selectedEngine.healthMessage || 'This backend is unavailable in current runtime.'}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
                     <div className="grid grid-cols-2 gap-4">
                       <Input
@@ -254,10 +346,14 @@ export const ExperimentCreatePage: React.FC = () => {
                         value={faultType}
                         onChange={(e) => setFaultType(e.target.value as any)}
                       >
-                        <option value="latency">Latency (Packet delay)</option>
-                        <option value="timeout">Timeout (Connection stall)</option>
-                        <option value="bandwidth">Bandwidth (Rate limit)</option>
-                        <option value="reset">TCP Reset (Immediate RST)</option>
+                        {(selectedEngine?.capabilities?.supportedFaultTypes || ['latency', 'timeout', 'bandwidth', 'reset']).map((ft) => {
+                          if (ft === 'latency') return <option key={ft} value="latency">Latency (Packet delay)</option>;
+                          if (ft === 'timeout') return <option key={ft} value="timeout">Timeout (Connection stall)</option>;
+                          if (ft === 'bandwidth') return <option key={ft} value="bandwidth">Bandwidth (Rate limit)</option>;
+                          if (ft === 'reset') return <option key={ft} value="reset">TCP Reset (Immediate RST)</option>;
+                          if (ft === 'packet_loss') return <option key={ft} value="packet_loss">Packet Loss (Netem loss rate)</option>;
+                          return <option key={ft} value={ft}>{ft}</option>;
+                        })}
                       </Select>
 
                       <Select
@@ -276,8 +372,8 @@ export const ExperimentCreatePage: React.FC = () => {
                         <Input
                           label="Added Delay (ms)"
                           type="number"
-                          min={0}
-                          max={60000}
+                          min={selectedEngine?.capabilities?.parameterLimits?.minLatencyMs ?? 0}
+                          max={selectedEngine?.capabilities?.parameterLimits?.maxLatencyMs ?? 60000}
                           value={latencyMs}
                           onChange={(e) => setLatencyMs(Number(e.target.value))}
                           helperText="Exact delay injected into TCP stream"
@@ -285,8 +381,8 @@ export const ExperimentCreatePage: React.FC = () => {
                         <Input
                           label="Jitter (± ms)"
                           type="number"
-                          min={0}
-                          max={30000}
+                          min={selectedEngine?.capabilities?.parameterLimits?.minJitterMs ?? 0}
+                          max={selectedEngine?.capabilities?.parameterLimits?.maxJitterMs ?? 30000}
                           value={jitterMs}
                           onChange={(e) => setJitterMs(Number(e.target.value))}
                           helperText="Randomized delay variance"
@@ -299,8 +395,8 @@ export const ExperimentCreatePage: React.FC = () => {
                         <Input
                           label="Timeout Delay (ms)"
                           type="number"
-                          min={0}
-                          max={60000}
+                          min={selectedEngine?.capabilities?.parameterLimits?.minTimeoutMs ?? 0}
+                          max={selectedEngine?.capabilities?.parameterLimits?.maxTimeoutMs ?? 60000}
                           value={timeoutMs}
                           onChange={(e) => setTimeoutMs(Number(e.target.value))}
                           helperText="0 stalls indefinitely until removed"
@@ -313,11 +409,25 @@ export const ExperimentCreatePage: React.FC = () => {
                         <Input
                           label="Rate Limit (KB/s)"
                           type="number"
-                          min={1}
-                          max={1000000}
+                          min={selectedEngine?.capabilities?.parameterLimits?.minBandwidthKbps ?? 1}
+                          max={selectedEngine?.capabilities?.parameterLimits?.maxBandwidthKbps ?? 1000000}
                           value={rateKbps}
                           onChange={(e) => setRateKbps(Number(e.target.value))}
                           helperText="Throttles connection bandwidth"
+                        />
+                      </div>
+                    )}
+
+                    {faultType === 'packet_loss' && (
+                      <div className="animate-in fade-in">
+                        <Input
+                          label="Packet Loss Percentage (%)"
+                          type="number"
+                          min={0.01}
+                          max={selectedEngine?.capabilities?.parameterLimits?.maxPacketLossPercentage ?? 100}
+                          value={lossPercentage}
+                          onChange={(e) => setLossPercentage(Number(e.target.value))}
+                          helperText="Percentage of packets dropped"
                         />
                       </div>
                     )}
@@ -331,6 +441,7 @@ export const ExperimentCreatePage: React.FC = () => {
               size="lg"
               className="w-full"
               isLoading={isSubmitting}
+              disabled={mode === 'custom' && Boolean(selectedEngine && !selectedEngine.healthy)}
               icon={<PlayCircle className="w-5 h-5" />}
             >
               Start Experiment Run
@@ -352,6 +463,12 @@ export const ExperimentCreatePage: React.FC = () => {
               </div>
 
               <div className="p-3 bg-surface rounded-lg border border-surface-border space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-zinc-400">Fault Engine:</span>
+                  <span className="font-mono text-zinc-200">
+                    {mode === 'custom' ? (selectedEngine?.name || selectedEngineId) : (selectedProfileObj?.engine || 'toxiproxy')}
+                  </span>
+                </div>
                 <div className="flex justify-between">
                   <span className="text-zinc-400">Target URL:</span>
                   <span className="font-mono text-zinc-200">
@@ -379,6 +496,7 @@ export const ExperimentCreatePage: React.FC = () => {
                     {faultType === 'latency' && `+${latencyMs}ms delay (jitter ±${jitterMs}ms, ${stream})`}
                     {faultType === 'timeout' && `TCP stall ${timeoutMs}ms (${stream})`}
                     {faultType === 'bandwidth' && `Throttled to ${rateKbps} KB/s (${stream})`}
+                    {faultType === 'packet_loss' && `Drop ${lossPercentage}% packets (${stream})`}
                     {faultType === 'reset' && `Immediate TCP RST segment (${stream})`}
                   </p>
                 ) : (

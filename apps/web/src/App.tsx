@@ -5,12 +5,14 @@ import { ToastProvider } from './components/ui/Toast';
 import { AppShell } from './components/layout/AppShell';
 
 import { OverviewPage } from './pages/OverviewPage';
+import { ScenariosPage } from './pages/ScenariosPage';
 import { ProfilesPage } from './pages/ProfilesPage';
 import { ExperimentCreatePage } from './pages/ExperimentCreatePage';
 import { RunsPage } from './pages/RunsPage';
 import { RunDetailsPage } from './pages/RunDetailsPage';
 import { RunComparisonPage } from './pages/RunComparisonPage';
 import { MinimizationPage } from './pages/MinimizationPage';
+import { BenchmarkPage } from './pages/BenchmarkPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const queryClient = new QueryClient({
@@ -30,12 +32,15 @@ export const App: React.FC = () => {
           <Routes>
             <Route path="/" element={<AppShell />}>
               <Route index element={<OverviewPage />} />
+              <Route path="scenarios" element={<ScenariosPage />} />
               <Route path="profiles" element={<ProfilesPage />} />
               <Route path="experiments/new" element={<ExperimentCreatePage />} />
               <Route path="runs" element={<RunsPage />} />
               <Route path="runs/:id" element={<RunDetailsPage />} />
               <Route path="minimizations/:id" element={<MinimizationPage />} />
               <Route path="compare" element={<RunComparisonPage />} />
+              <Route path="benchmarks" element={<BenchmarkPage />} />
+              <Route path="benchmarks/:id" element={<BenchmarkPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>

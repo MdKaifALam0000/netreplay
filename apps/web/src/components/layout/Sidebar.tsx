@@ -6,6 +6,7 @@ import {
   PlayCircle,
   History,
   GitCompare,
+  Gauge,
   BookOpen,
   Activity,
   Radio,
@@ -24,10 +25,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
   const navItems = [
     { to: '/', label: 'Overview', icon: LayoutDashboard },
+    { to: '/scenarios', label: 'Scenario Library', icon: BookOpen },
     { to: '/profiles', label: 'Profiles', icon: Sliders },
     { to: '/experiments/new', label: 'New Experiment', icon: PlayCircle },
     { to: '/runs', label: 'Experiment Runs', icon: History },
     { to: '/compare', label: 'Run Comparison', icon: GitCompare },
+    { to: '/benchmarks', label: 'Benchmarks', icon: Gauge },
   ];
 
   return (

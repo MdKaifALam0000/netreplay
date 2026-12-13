@@ -11,6 +11,11 @@ import {
   FileText,
   FileCode,
   Sparkles,
+  Stethoscope,
+  ShieldAlert,
+  ListChecks,
+  HelpCircle,
+  Activity,
 } from 'lucide-react';
 import {
   useRun,
@@ -19,6 +24,8 @@ import {
   useReplayRun,
   useCancelRun,
   useStartMinimization,
+  useRunDiagnosis,
+  useDiagnoseRun,
   isTerminalStatus,
 } from '../api/hooks';
 import { Card } from '../components/ui/Card';
@@ -42,8 +49,11 @@ export const RunDetailsPage: React.FC = () => {
   const { data: run, isLoading: isRunLoading, error: runError } = useRun(id);
   const isActive = run ? !isTerminalStatus(run.status) : false;
 
-  const { data: requests = [] } = useRunRequests(id, isActive);
-  const { data: events = [] } = useRunEvents(id, isActive);
+  const { data: requests = [] } = useRunRequests(run?.id, isActive);
+  const { data: events = [] } = useRunEvents(run?.id, isActive);
+
+  const { data: diagnosis, isLoading: isDiagnosisLoading } = useRunDiagnosis(id);
+  const diagnoseRun = useDiagnoseRun();
 
   const replayRun = useReplayRun();
   const cancelRun = useCancelRun();
@@ -148,6 +158,27 @@ export const RunDetailsPage: React.FC = () => {
       });
     } catch (err: any) {
       toast({ title: 'Export Failed', message: err.message, type: 'error' });
+    }
+  };
+
+  const handleDiagnose = async () => {
+    if (!id) return;
+    try {
+      const res = await diagnoseRun.mutateAsync({
+        runId: id,
+        options: { forceRegenerate: true },
+      });
+      toast({
+        title: 'Diagnosis Generated',
+        message: `Analysis completed with ${res.confidence.toUpperCase()} confidence.`,
+        type: 'success',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Diagnosis Failed',
+        message: err.message,
+        type: 'error',
+      });
     }
   };
 
@@ -280,6 +311,19 @@ export const RunDetailsPage: React.FC = () => {
               onClick={handleOpenMinimize}
             >
               Minimize Failure
+            </Button>
+          )}
+
+          {/* Failure Diagnosis Button */}
+          {!isActive && (
+            <Button
+              variant="outline"
+              size="sm"
+              icon={<Stethoscope className="w-4 h-4 text-emerald-400" />}
+              onClick={handleDiagnose}
+              isLoading={diagnoseRun.isPending}
+            >
+              {diagnosis ? 'Regenerate Diagnosis' : 'Diagnose Run'}
             </Button>
           )}
 
@@ -423,6 +467,253 @@ export const RunDetailsPage: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      {/* Failure Diagnosis & Root-Cause Analysis Card */}
+      <Card
+        title="Automated Failure Diagnosis & Root-Cause Analysis"
+        description="Rule-based, evidence-backed diagnostic analysis of observed experiment failures and network anomalies"
+        className="border-indigo-500/20 bg-gradient-to-br from-surface to-surface-raised"
+      >
+        {isDiagnosisLoading ? (
+          <div className="space-y-4 py-4">
+            <Skeleton className="h-6 w-1/3" />
+            <Skeleton className="h-20 w-full" />
+            <div className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          </div>
+        ) : !diagnosis ? (
+          <div className="py-8 text-center space-y-4">
+            <div className="inline-flex p-3 rounded-full bg-indigo-500/10 text-indigo-400">
+              <Stethoscope className="w-8 h-8" />
+            </div>
+            <div className="max-w-md mx-auto space-y-1">
+              <h4 className="text-sm font-semibold text-zinc-100">No Diagnosis Generated Yet</h4>
+              <p className="text-xs text-zinc-400">
+                Run the deterministic diagnosis engine to analyze request latencies, error codes, and temporal fault correlations against rule templates.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<Stethoscope className="w-4 h-4" />}
+              onClick={handleDiagnose}
+              isLoading={diagnoseRun.isPending}
+            >
+              Run Failure Diagnosis
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {/* Diagnosis Status & Confidence Header */}
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-surface-raised/80 border border-surface-border">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-semibold text-zinc-300">Diagnosis Status:</span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
+                    diagnosis.status === 'completed'
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                      : diagnosis.status === 'partial'
+                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                      : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                  }`}
+                >
+                  {diagnosis.status.replace('_', ' ')}
+                </span>
+                <span className="text-zinc-600">•</span>
+                <span className="text-xs font-semibold text-zinc-300">Confidence:</span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
+                    diagnosis.confidence === 'high'
+                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                      : diagnosis.confidence === 'medium'
+                      ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                      : diagnosis.confidence === 'low'
+                      ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                      : 'bg-zinc-700 text-zinc-300'
+                  }`}
+                >
+                  {diagnosis.confidence}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-zinc-500 font-mono">
+                  v{diagnosis.version} • Engine v{diagnosis.ruleEngineVersion}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  onClick={handleDiagnose}
+                  isLoading={diagnoseRun.isPending}
+                >
+                  Regenerate
+                </Button>
+              </div>
+            </div>
+
+            {/* Confidence Rationale & Summary */}
+            <div className="p-4 rounded-xl bg-surface border border-surface-border space-y-2">
+              <div className="flex items-start gap-2.5">
+                <Activity className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-zinc-100">{diagnosis.summary}</h4>
+                  <p className="text-xs text-zinc-400">{diagnosis.confidenceRationale}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Cleanup Failure Warning if applicable */}
+            {diagnosis.evidence.cleanupStatus && !diagnosis.evidence.cleanupStatus.cleaned && (
+              <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-800 text-amber-200 flex items-start gap-3">
+                <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h5 className="text-xs font-bold uppercase tracking-wider">Fault Cleanup Failure Alert</h5>
+                  <p className="text-xs">
+                    State restoration failed on the engine backend. Run{' '}
+                    <code className="px-1.5 py-0.5 bg-amber-900/60 rounded font-mono">npm run clean:faults</code>{' '}
+                    to ensure no lingering toxics remain on the proxy.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Split: Confirmed Findings vs Ranked Hypotheses */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Confirmed Findings */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1 border-b border-surface-border">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
+                    Confirmed Findings ({diagnosis.findings.length})
+                  </h4>
+                </div>
+                {diagnosis.findings.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic py-2">No specific failure findings recorded.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {diagnosis.findings.map((f) => (
+                      <div key={f.id} className="p-3 rounded-lg bg-surface border border-surface-border space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-zinc-100">{f.title}</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-indigo-300">
+                            {f.category}
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400">{f.description}</p>
+                        {f.evidence.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {f.evidence.map((ev, i) => (
+                              <span
+                                key={i}
+                                className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-raised text-zinc-300 border border-surface-border"
+                              >
+                                {ev}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Likely Causes (Ranked Hypotheses) */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 pb-1 border-b border-surface-border">
+                  <HelpCircle className="w-4 h-4 text-amber-400" />
+                  <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
+                    Likely Causes / Hypotheses ({diagnosis.likelyCauses.length})
+                  </h4>
+                </div>
+                {diagnosis.likelyCauses.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic py-2">No failure causes identified.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {diagnosis.likelyCauses.map((c) => (
+                      <div key={c.id} className="p-3 rounded-lg bg-surface border border-surface-border space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-amber-300">
+                            Rank #{c.rank}: {c.hypothesis}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                            {c.confidence} confidence
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400">{c.explanation}</p>
+                        {c.supportingEvidence && c.supportingEvidence.length > 0 && (
+                          <div className="space-y-1 pt-1">
+                            <span className="text-[10px] text-zinc-500 uppercase tracking-wider block font-semibold">
+                              Supporting Evidence:
+                            </span>
+                            {c.supportingEvidence.map((se, i) => (
+                              <div key={i} className="text-xs text-zinc-300 flex items-center gap-1.5">
+                                <span className="w-1 h-1 rounded-full bg-amber-400 shrink-0" />
+                                <span>{se}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Limitations & Recommended Checks Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-surface-border">
+              {/* Missing Evidence / Limitations */}
+              <div className="space-y-2">
+                <h5 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-zinc-500" />
+                  Limitations & Missing Evidence ({diagnosis.limitations.length})
+                </h5>
+                {diagnosis.limitations.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic">No limitations identified for this diagnosis.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {diagnosis.limitations.map((lim, i) => (
+                      <div
+                        key={i}
+                        className="text-xs text-zinc-400 p-2 rounded bg-surface border border-surface-border"
+                      >
+                        <strong className="text-zinc-200">{lim.missingEvidence}</strong>: {lim.impact}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Recommended Checks */}
+              <div className="space-y-2">
+                <h5 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <ListChecks className="w-3.5 h-3.5 text-indigo-400" />
+                  Recommended Next Debugging Actions ({diagnosis.recommendedChecks.length})
+                </h5>
+                {diagnosis.recommendedChecks.length === 0 ? (
+                  <p className="text-xs text-zinc-500 italic">No immediate checks required.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {diagnosis.recommendedChecks.map((rc, i) => (
+                      <div
+                        key={i}
+                        className="text-xs text-zinc-300 p-2 rounded bg-surface border border-surface-border space-y-0.5"
+                      >
+                        <div className="font-semibold text-indigo-300">{rc.check}</div>
+                        <div className="text-zinc-400">{rc.action}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
 
       {/* Request Measurements Table & Event Audit Log */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

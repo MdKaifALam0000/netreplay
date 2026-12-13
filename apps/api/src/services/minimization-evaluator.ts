@@ -89,6 +89,7 @@ export class MinimizationEvaluator {
             'User-Agent': 'NetReplay-Minimizer/1.0',
             'X-NetReplay-Minimization-Trial': String(i),
           },
+          redirect: 'manual', // Enforce anti-SSRF: never follow unapproved redirects
         });
 
         latencyMs = Math.round((performance.now() - trialStart) * 100) / 100;

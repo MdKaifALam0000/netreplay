@@ -13,6 +13,7 @@ import {
 import {
   useHealth,
   useToxiproxyEngine,
+  useEngines,
   useProfiles,
   useRuns,
   useStartRun,
@@ -27,12 +28,15 @@ import { useNavigate } from 'react-router-dom';
 export const OverviewPage: React.FC = () => {
   const { data: health, isLoading: isHealthLoading } = useHealth();
   const { data: toxiproxy, isLoading: isToxiLoading } = useToxiproxyEngine();
+  const { data: enginesData, isLoading: isEnginesLoading } = useEngines();
   const { data: profilesData, isLoading: isProfilesLoading } = useProfiles({ limit: 10 });
   const { data: runsData, isLoading: isRunsLoading } = useRuns({ limit: 10 });
 
   const startRun = useStartRun();
   const { toast } = useToast();
   const navigate = useNavigate();
+
+  const engines = enginesData?.engines || [];
 
   const runs = runsData?.items || [];
   const profiles = profilesData?.items || [];
@@ -212,6 +216,74 @@ export const OverviewPage: React.FC = () => {
           <p className="text-[11px] text-zinc-500 mt-2">Historical executions</p>
         </Card>
       </div>
+
+      {/* Pluggable Fault Engines Architecture Card */}
+      <Card
+        title="Pluggable Fault Engines"
+        description="Active and configured network fault injection backends managed by EngineRegistry"
+      >
+        {isEnginesLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {engines.map((eng) => (
+              <div
+                key={eng.id}
+                className="p-4 rounded-lg bg-surface border border-surface-border flex flex-col justify-between space-y-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-zinc-100">{eng.name}</span>
+                      <span className="text-[11px] font-mono text-zinc-400">
+                        {eng.version ? `v${eng.version}` : ''}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-medium border ${
+                        eng.healthy
+                          ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
+                          : 'bg-amber-950/60 text-amber-400 border-amber-800/60'
+                      }`}
+                    >
+                      {eng.healthy ? 'Operational' : 'Unavailable'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">{eng.description}</p>
+                </div>
+
+                {eng.healthMessage && (
+                  <div className="text-[11px] font-mono text-zinc-400 bg-surface-raised p-2 rounded border border-surface-border">
+                    {eng.healthMessage}
+                  </div>
+                )}
+
+                {eng.capabilities && (
+                  <div className="pt-2 border-t border-surface-border flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-medium mr-1">
+                      Faults:
+                    </span>
+                    {eng.capabilities.supportedFaultTypes.map((ft) => (
+                      <span
+                        key={ft}
+                        className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-950/50 text-indigo-300 border border-indigo-800/50"
+                      >
+                        {ft}
+                      </span>
+                    ))}
+                    <span className="text-[10px] font-mono text-zinc-500 ml-auto">
+                      {eng.capabilities.executionBoundary === 'kernel_namespace' ? 'Kernel netem' : 'User-space proxy'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Main Content Split: Recent Runs & Quick Start */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

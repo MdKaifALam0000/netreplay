@@ -8,7 +8,11 @@ const PROXY_URL = process.env.PROXY_URL || 'http://127.0.0.1:8666';
 const PROXY_NAME = 'netreplay-demo';
 
 test('Toxiproxy Live Integration Suite', async (t) => {
+  const latencyName = 'integration-' + crypto.randomUUID();
+  const deliberateName = 'callback-' + crypto.randomUUID();
   const adapter = new ToxiproxyAdapter({ baseUrl: CONTROL_URL });
+
+  t.after(() => adapter.clearFaults(PROXY_NAME, new Set([latencyName, deliberateName])));
 
   await t.test('1. Engine Health and Version Retrieval', async () => {
     const health = await adapter.checkHealth();
@@ -41,18 +45,18 @@ test('Toxiproxy Live Integration Suite', async (t) => {
 
   await t.test('4. Apply and Remove Latency Fault', async () => {
     // Ensure clean state before test
-    await adapter.removeFault(PROXY_NAME, 'integration_latency');
+    await adapter.removeFault(PROXY_NAME, latencyName);
 
     // Apply fault
     const toxic = await adapter.applyFault(PROXY_NAME, {
-      name: 'integration_latency',
+      name: latencyName,
       type: 'latency',
       latencyMs: 300,
       jitterMs: 0,
       stream: 'downstream',
     });
 
-    assert.equal(toxic.name, 'integration_latency');
+    assert.equal(toxic.name, latencyName);
     assert.equal(toxic.attributes.latency, 300);
 
     // Measure request under fault
@@ -64,7 +68,7 @@ test('Toxiproxy Live Integration Suite', async (t) => {
     assert.ok(elapsed >= 250, `Expected elapsed >= 250ms, observed ${elapsed.toFixed(1)}ms`);
 
     // Remove fault
-    const removed = await adapter.removeFault(PROXY_NAME, 'integration_latency');
+    const removed = await adapter.removeFault(PROXY_NAME, latencyName);
     assert.equal(removed, true);
 
     // Verify fast baseline restored
@@ -84,7 +88,7 @@ test('Toxiproxy Live Integration Suite', async (t) => {
         await adapter.withFault(
           PROXY_NAME,
           {
-            name: 'deliberate_fault',
+            name: deliberateName,
             type: 'latency',
             latencyMs: 200,
           },
@@ -101,7 +105,7 @@ test('Toxiproxy Live Integration Suite', async (t) => {
 
     // Confirm that the toxic was cleaned up and is NOT active on the proxy
     const toxics = await adapter.client.listToxics(PROXY_NAME);
-    const lingeringToxic = toxics.find((tx) => tx.name === 'deliberate_fault');
+    const lingeringToxic = toxics.find((tx) => tx.name === deliberateName);
     assert.equal(lingeringToxic, undefined, 'deliberate_fault toxic should have been cleaned up');
   });
 });

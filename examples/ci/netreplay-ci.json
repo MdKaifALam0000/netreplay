@@ -1,0 +1,69 @@
+{
+  "version": "1.0",
+  "name": "Consumer Service Failure & Regression CI Suite",
+  "target": {
+    "path": "/api/demo",
+    "allowedPaths": [
+      "/api/demo",
+      "/health",
+      "/status/.*",
+      "/users/.*",
+      "/orders/.*"
+    ]
+  },
+  "execution": {
+    "maxTotalRuntimeSeconds": 300,
+    "defaultTimeoutMs": 15000,
+    "stopOnFirstFailure": false,
+    "retryCount": 1
+  },
+  "baseline": {
+    "scenarioId": "clean_baseline",
+    "policy": "record_only",
+    "latencyRegressionThresholdMs": 50,
+    "latencyRegressionThresholdPercent": 20,
+    "errorRateRegressionThreshold": 0.05
+  },
+  "scenarios": [
+    {
+      "scenarioId": "clean_baseline",
+      "name": "Clean Network Baseline (Proxy Overhead Check)",
+      "blocking": true,
+      "trials": 10,
+      "expectedOutcome": "success",
+      "policy": {
+        "maxErrorRate": 0.0,
+        "maxMedianLatencyMs": 40
+      }
+    },
+    {
+      "scenarioId": "added_latency",
+      "name": "Downstream Added Latency Resilience (+150ms)",
+      "blocking": true,
+      "trials": 10,
+      "overrides": {
+        "latencyMs": 150
+      },
+      "expectedOutcome": "success",
+      "policy": {
+        "maxErrorRate": 0.0,
+        "latencyIncreaseLimitMs": 250
+      }
+    },
+    {
+      "scenarioId": "connection_reset",
+      "name": "TCP RST Fault Reproduction & Graceful Degrade",
+      "blocking": true,
+      "trials": 5,
+      "expectedOutcome": "failure_reproduced",
+      "policy": {
+        "minErrorRate": 0.8
+      }
+    }
+  ],
+  "reporting": {
+    "markdownPath": "reports/netreplay-ci-report.md",
+    "jsonPath": "reports/netreplay-ci-report.json",
+    "summaryTable": true
+  }
+}

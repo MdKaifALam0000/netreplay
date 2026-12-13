@@ -1,6 +1,6 @@
 import { prisma } from './db.js';
 import { experimentRunner } from './experiment-runner.js';
-import { toxiproxyService } from './toxiproxy-service.js';
+import { engineRegistry } from '../engines/index.js';
 import {
   StartRunInput,
   RunResponse,
@@ -12,10 +12,22 @@ import {
 import { NotFoundError, ConflictError, BadRequestError } from '../errors/api-error.js';
 
 import { minimizerEngine } from './minimizer.js';
+import { benchmarkRunner } from './benchmark-runner.js';
 
 function formatRun(record: any): RunResponse {
-  const parsedSnapshot = JSON.parse(record.configSnapshot);
-  const parsedSummary = record.summary ? JSON.parse(record.summary) : null;
+  let parsedSnapshot: any = {};
+  try {
+    parsedSnapshot = record.configSnapshot ? JSON.parse(record.configSnapshot) : {};
+  } catch {
+    parsedSnapshot = {};
+  }
+
+  let parsedSummary: any = null;
+  try {
+    parsedSummary = record.summary ? JSON.parse(record.summary) : null;
+  } catch {
+    parsedSummary = null;
+  }
 
   return {
     id: record.id,
@@ -35,10 +47,13 @@ function formatRun(record: any): RunResponse {
 
 export class RunService {
   async start(input: StartRunInput): Promise<RunResponse> {
-    if (experimentRunner.isBusy() || minimizerEngine.isBusy()) {
-      const activeId = experimentRunner.getActiveRunId() || minimizerEngine.getActiveMinimizationId();
+    if (experimentRunner.isBusy() || minimizerEngine.isBusy() || benchmarkRunner.isBusy()) {
+      const activeId =
+        experimentRunner.getActiveRunId() ||
+        minimizerEngine.getActiveMinimizationId() ||
+        benchmarkRunner.getActiveBenchmarkId();
       throw new ConflictError(
-        `A network experiment or failure minimization is already in progress (Active ID: '${activeId}'). Concurrent proxy operations are not permitted.`
+        `A network experiment, failure minimization, or benchmark is already in progress (Active ID: '${activeId}'). Concurrent proxy operations are not permitted.`
       );
     }
 
@@ -55,8 +70,11 @@ export class RunService {
 
     let engineVersion = 'unknown';
     try {
-      const health = await toxiproxyService.getHealth();
-      engineVersion = health.version;
+      if (engineRegistry.has(profile.engine)) {
+        const engine = engineRegistry.get(profile.engine);
+        const health = await engine.checkHealth();
+        engineVersion = health.version;
+      }
     } catch {
       // Best-effort engine version capture
     }
@@ -82,6 +100,44 @@ export class RunService {
     });
 
     // Schedule background execution (non-blocking HTTP response)
+    void experimentRunner.execute(run.id, snapshot);
+
+    return formatRun(run);
+  }
+
+  async startWithSnapshot(
+    snapshot: ConfigSnapshot,
+    profileId?: string | null
+  ): Promise<RunResponse> {
+    if (experimentRunner.isBusy() || minimizerEngine.isBusy() || benchmarkRunner.isBusy()) {
+      const activeId =
+        experimentRunner.getActiveRunId() ||
+        minimizerEngine.getActiveMinimizationId() ||
+        benchmarkRunner.getActiveBenchmarkId();
+      throw new ConflictError(
+        `A network experiment, failure minimization, or benchmark is already in progress (Active ID: '${activeId}'). Concurrent proxy operations are not permitted.`
+      );
+    }
+
+    const engineId = snapshot.engine || 'toxiproxy';
+    if (!engineRegistry.has(engineId)) {
+      throw new BadRequestError(`Cannot start run: required fault engine '${engineId}' is not registered`);
+    }
+
+    const engine = engineRegistry.get(engineId);
+    const health = await engine.checkHealth();
+    if (!health.healthy) {
+      throw new BadRequestError(`Cannot start run: fault engine '${engineId}' is currently unavailable (${health.message})`);
+    }
+
+    const run = await prisma.run.create({
+      data: {
+        profileId: profileId ?? null,
+        status: 'queued',
+        configSnapshot: JSON.stringify(snapshot),
+      },
+    });
+
     void experimentRunner.execute(run.id, snapshot);
 
     return formatRun(run);
@@ -187,10 +243,13 @@ export class RunService {
   }
 
   async replay(id: string): Promise<RunResponse> {
-    if (experimentRunner.isBusy()) {
-      const activeId = experimentRunner.getActiveRunId();
+    if (experimentRunner.isBusy() || minimizerEngine.isBusy() || benchmarkRunner.isBusy()) {
+      const activeId =
+        experimentRunner.getActiveRunId() ||
+        minimizerEngine.getActiveMinimizationId() ||
+        benchmarkRunner.getActiveBenchmarkId();
       throw new ConflictError(
-        `An experiment is already in progress (Run ID: '${activeId}'). Concurrent experiments on the proxy are not permitted.`
+        `A network experiment, failure minimization, or benchmark is already in progress (Active ID: '${activeId}'). Concurrent proxy operations are not permitted.`
       );
     }
 
@@ -203,6 +262,17 @@ export class RunService {
     }
 
     const snapshot: ConfigSnapshot = JSON.parse(sourceRun.configSnapshot);
+
+    const engineId = snapshot.engine || 'toxiproxy';
+    if (!engineRegistry.has(engineId)) {
+      throw new BadRequestError(`Cannot replay run '${id}': required fault engine '${engineId}' is not registered`);
+    }
+
+    const engine = engineRegistry.get(engineId);
+    const health = await engine.checkHealth();
+    if (!health.healthy) {
+      throw new BadRequestError(`Cannot replay run '${id}': fault engine '${engineId}' is currently unavailable (${health.message})`);
+    }
 
     const replayedRun = await prisma.run.create({
       data: {

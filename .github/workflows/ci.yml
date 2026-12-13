@@ -48,6 +48,14 @@ jobs:
       - name: Run TypeScript Typecheck (Web)
         run: npm run typecheck:web
 
+      - name: Run TypeScript Typecheck (CLI)
+        run: npm run typecheck:cli
+
+      - name: Validate Example CI Configurations
+        run: |
+          node packages/cli/bin/netreplay.js ci validate --config netreplay-ci.json
+          node packages/cli/bin/netreplay.js ci validate --config examples/ci/netreplay-ci.json
+
   unit-tests:
     name: Toxiproxy Unit Tests
     runs-on: ubuntu-latest
@@ -118,6 +126,9 @@ jobs:
       - name: Run Web Component & Form Tests
         run: npm run test:web
 
+      - name: Run CLI Test Suite
+        run: npm run test:cli
+
       - name: Run Toxiproxy Live Integration Tests
         run: npm run test:integration
 
@@ -165,6 +176,9 @@ jobs:
 
       - name: Build Web Production Distribution
         run: npm run build:web
+
+      - name: Build CLI Production Distribution
+        run: npm run build:cli
 
       - name: Validate Docker Compose Configuration
         run: docker compose config

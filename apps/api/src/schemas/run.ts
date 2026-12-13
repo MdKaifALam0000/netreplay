@@ -34,7 +34,7 @@ export const RunSummarySchema = z.object({
 export type RunSummary = z.infer<typeof RunSummarySchema>;
 
 export const ConfigSnapshotSchema = z.object({
-  profileName: z.string(),
+  profileName: z.string().optional(),
   engine: z.string(),
   target: TargetConfigSchema,
   faults: z.array(FaultSchema),

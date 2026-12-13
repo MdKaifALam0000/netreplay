@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const IdParamSchema = z.object({
-  id: z.string().min(1, 'ID is required'),
+  id: z.string().min(1, 'ID is required').max(128, 'ID must not exceed 128 characters'),
 });
 
 export type IdParam = z.infer<typeof IdParamSchema>;

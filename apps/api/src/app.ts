@@ -20,7 +20,13 @@ import { profileRoutes } from './routes/profiles.js';
 import { runRoutes } from './routes/runs.js';
 import { reportRoutes } from './routes/reports.js';
 import { minimizationRoutes } from './routes/minimizations.js';
+import { benchmarkRoutes } from './routes/benchmarks.js';
+import { scenarioRoutes } from './routes/scenarios.js';
+import { comparisonRoutes } from './routes/comparisons.js';
+import { rateLimitPlugin } from './plugins/rate-limit.js';
 import { ApiError } from './errors/api-error.js';
+import { recoveryService } from './services/recovery-service.js';
+import { redact } from './services/redaction.js';
 import { config } from './config.js';
 
 export async function buildApp(options: FastifyServerOptions = {}): Promise<FastifyInstance> {
@@ -29,7 +35,26 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
     connectionTimeout: config.connectionTimeoutMs,
     logger: options.logger ?? {
       level: config.logLevel,
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      serializers: {
+        req: (req: any) => ({ method: req.method, url: req.routeOptions?.url || '[unmatched]' }),
+        err: () => ({ type: 'Error', message: 'Request failed', stack: '' }),
+      },
+      redact: {
+        paths: [
+          'req.headers.authorization',
+          'req.headers.cookie',
+          'req.headers["x-api-key"]',
+          'req.headers["x-auth-token"]',
+          '*.password',
+          '*.secret',
+          '*.token',
+          '*.apiKey',
+          '*.api_key',
+          '*.databaseUrl',
+          '*.connectionString',
+        ],
+        censor: '[REDACTED]',
+      },
     },
     ...options,
   }).withTypeProvider<ZodTypeProvider>();
@@ -38,12 +63,48 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  // Security headers hook
+  // Enhanced Defensive Security Headers
   app.addHook('onSend', async (_request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
     reply.header('X-XSS-Protection', '0');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('Permissions-Policy', 'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()');
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    );
+  });
+
+  app.addHook('preSerialization', async (_request, _reply, payload) => redact(payload));
+
+  // Serialize job submissions and manual recovery while their async handlers
+  // are awaiting the database and the runner has not yet claimed its slot.
+  let submitting: object | undefined;
+  app.addHook('preHandler', async (request, reply) => {
+    if (request.method !== 'POST' ||
+        !/\/(runs|replay|minimize|recovery)$/.test(request.routeOptions.url || '')) return;
+    if (!request.routeOptions.url?.endsWith('/recovery') && recoveryService.getLastOutcome()?.engineHealthy === false) {
+      return reply.code(503).send({
+        statusCode: 503, error: 'RECOVERY_REQUIRED', message: 'Retry system recovery before starting jobs',
+      });
+    }
+    if (submitting) {
+      return reply.code(409).send({ statusCode: 409, error: 'CONFLICT', message: 'Another submission is in progress' });
+    }
+    submitting = request;
+  });
+  app.addHook('onResponse', async (request) => {
+    if (submitting === request) submitting = undefined;
+  });
+
+  // Register In-Memory Sliding-Window Rate Limiting (Step 16)
+  await app.register(rateLimitPlugin, {
+    maxRequests: 300,
+    expensiveMaxRequests: 30,
+    windowMs: 60_000,
   });
 
   // Register CORS restricted to configured local frontend origins
@@ -86,6 +147,19 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
         statusCode: 403,
         error: 'FORBIDDEN',
         message: errorMessage,
+      });
+    }
+
+    // Malformed JSON parsing error
+    if (
+      (error instanceof SyntaxError && (error as any).status === 400) ||
+      (error as any).code === 'FST_ERR_CTP_EMPTY_JSON_BODY' ||
+      ((error as any).statusCode === 400 && String((error as any).message).includes('JSON'))
+    ) {
+      return reply.status(400).send({
+        statusCode: 400,
+        error: 'BAD_REQUEST',
+        message: 'Malformed or invalid JSON syntax in request body',
       });
     }
 
@@ -134,7 +208,7 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
     }
 
     // Unexpected internal server errors (mask stack traces)
-    app.log.error(error);
+    app.log.error('Unexpected request failure');
     return reply.status(500).send({
       statusCode: 500,
       error: 'INTERNAL_SERVER_ERROR',
@@ -149,6 +223,9 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
   await app.register(runRoutes);
   await app.register(reportRoutes);
   await app.register(minimizationRoutes);
+  await app.register(benchmarkRoutes);
+  await app.register(scenarioRoutes);
+  await app.register(comparisonRoutes);
 
   return app;
 }

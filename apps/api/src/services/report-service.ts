@@ -1,6 +1,8 @@
 import { prisma } from './db.js';
 import { NotFoundError } from '../errors/api-error.js';
 
+import { redact } from './redaction.js';
+
 export interface JsonReport {
   runId: string;
   profileId: string | null;
@@ -13,6 +15,7 @@ export interface JsonReport {
   summary: any;
   requests: any[];
   events: any[];
+  diagnosis?: any;
   error?: {
     code: string | null;
     message: string | null;
@@ -41,7 +44,31 @@ export class ReportService {
       durationMs = run.finishedAt.getTime() - run.startedAt.getTime();
     }
 
-    return {
+    const latestDiagnosis = await prisma.diagnosis.findFirst({
+      where: { runId },
+      orderBy: { version: 'desc' },
+    });
+
+    let diagnosisData: any = undefined;
+    if (latestDiagnosis) {
+      diagnosisData = {
+        id: latestDiagnosis.id,
+        version: latestDiagnosis.version,
+        status: latestDiagnosis.status,
+        confidence: latestDiagnosis.confidence,
+        confidenceRationale: latestDiagnosis.confidenceRationale,
+        summary: latestDiagnosis.summary,
+        findings: JSON.parse(latestDiagnosis.findings),
+        likelyCauses: JSON.parse(latestDiagnosis.likelyCauses),
+        evidence: JSON.parse(latestDiagnosis.evidence),
+        limitations: JSON.parse(latestDiagnosis.limitations),
+        recommendedChecks: JSON.parse(latestDiagnosis.recommendedChecks),
+        engineContext: JSON.parse(latestDiagnosis.engineContext),
+        ruleEngineVersion: latestDiagnosis.ruleEngineVersion,
+      };
+    }
+
+    return redact({
       runId: run.id,
       profileId: run.profileId,
       replayedFromId: run.replayedFromId,
@@ -51,6 +78,7 @@ export class ReportService {
       durationMs,
       configSnapshot: snapshot,
       summary,
+      diagnosis: diagnosisData,
       requests: run.requests.map((r) => ({
         index: r.requestIndex,
         outcome: r.outcome,
@@ -70,7 +98,7 @@ export class ReportService {
             message: run.errorMessage,
           }
         : undefined,
-    };
+    });
   }
 
   async generateMarkdown(runId: string): Promise<string> {
@@ -130,6 +158,63 @@ export class ReportService {
     } else {
       lines.push('*No summary statistics recorded.*');
       lines.push('');
+    }
+
+    // Diagnosis Section if available
+    if (report.diagnosis) {
+      const diag = report.diagnosis;
+      lines.push('## Failure Diagnosis & Root-Cause Analysis');
+      lines.push('');
+      lines.push(`> [!NOTE]`);
+      lines.push(`> **Diagnosis Status**: \`${diag.status.toUpperCase()}\` | **Confidence**: **${diag.confidence.toUpperCase()}**  `);
+      lines.push(`> **Confidence Rationale**: ${diag.confidenceRationale}`);
+      lines.push('');
+      lines.push(`**Summary**: ${diag.summary}  `);
+      lines.push(`*Rule Engine Version*: \`${diag.ruleEngineVersion}\` (v${diag.version})`);
+      lines.push('');
+
+      if (diag.findings.length > 0) {
+        lines.push('### Confirmed Findings');
+        lines.push('');
+        lines.push('| Category | Finding | Evidence Reference |');
+        lines.push('| :--- | :--- | :--- |');
+        for (const f of diag.findings) {
+          lines.push(`| \`${f.category}\` | **${f.title}**<br>${f.description} | ${f.evidence.join('; ')} |`);
+        }
+        lines.push('');
+      }
+
+      if (diag.likelyCauses.length > 0) {
+        lines.push('### Ranked Hypotheses (Likely Causes)');
+        lines.push('');
+        for (const c of diag.likelyCauses) {
+          lines.push(`#### Rank ${c.rank}: ${c.hypothesis}`);
+          lines.push(`- **Explanation**: ${c.explanation}`);
+          lines.push(`- **Hypothesis Confidence**: ${c.confidence.toUpperCase()}`);
+          if (c.supportingEvidence && c.supportingEvidence.length > 0) {
+            lines.push(`- **Supporting Evidence**: ${c.supportingEvidence.join('; ')}`);
+          }
+          lines.push('');
+        }
+      }
+
+      if (diag.limitations.length > 0) {
+        lines.push('### Limitations & Missing Evidence');
+        lines.push('');
+        for (const lim of diag.limitations) {
+          lines.push(`- **Missing**: *${lim.missingEvidence}* — ${lim.impact}`);
+        }
+        lines.push('');
+      }
+
+      if (diag.recommendedChecks.length > 0) {
+        lines.push('### Recommended Debugging Actions');
+        lines.push('');
+        for (const rc of diag.recommendedChecks) {
+          lines.push(`- **${rc.check}**: ${rc.action} *(Rationale: ${rc.rationale})*`);
+        }
+        lines.push('');
+      }
     }
 
     // Errors if any

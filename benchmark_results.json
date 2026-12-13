@@ -1,0 +1,510 @@
+{
+  "exportedAt": "2026-10-16T13:55:27.953Z",
+  "platform": {
+    "os": "win32",
+    "arch": "x64",
+    "node": "v24.14.1"
+  },
+  "scenarioCount": 6,
+  "runs": [
+    {
+      "id": "cmvb159qg0000bcpgcec3gmz5",
+      "scenarioId": "clean_proxy_baseline",
+      "scenarioName": "Clean Proxy Overhead Baseline",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Proxy overhead (0.17ms) remained within acceptable ceiling of ±150ms",
+      "warmupTrials": 3,
+      "measuredTrials": 15,
+      "observedReproductionRate": null,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 15,
+        "successCount": 15,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 15,
+          "min": 2.83,
+          "max": 4.35,
+          "mean": 3.4,
+          "median": 3.26,
+          "p90": 4.03,
+          "p95": 4.21,
+          "stdDev": 0.47
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 15,
+        "successCount": 15,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 15,
+          "min": 2.77,
+          "max": 3.97,
+          "mean": 3.38,
+          "median": 3.43,
+          "p90": 3.91,
+          "p95": 3.96,
+          "stdDev": 0.39
+        }
+      },
+      "faulted": null,
+      "overhead": {
+        "directMedianMs": 3.26,
+        "cleanMedianMs": 3.43,
+        "faultedMedianMs": null,
+        "proxyOverheadMs": 0.17,
+        "proxyOverheadPercent": 5.21,
+        "faultLatencyIncreaseMs": null
+      },
+      "minimization": null,
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:15.991Z",
+      "finishedAt": "2026-10-16T13:55:16.423Z",
+      "durationMs": 439
+    },
+    {
+      "id": "cmvb15a350021bcpgfg3qeogw",
+      "scenarioId": "fixed_latency",
+      "scenarioName": "Fixed Added Latency Correctness (+150ms)",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Observed latency increase (+150.44ms) matched target (+150ms) within ±40ms tolerance",
+      "warmupTrials": 2,
+      "measuredTrials": 10,
+      "observedReproductionRate": null,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 10,
+          "min": 2.41,
+          "max": 3.48,
+          "mean": 2.88,
+          "median": 2.85,
+          "p90": 3.09,
+          "p95": 3.29,
+          "stdDev": 0.29
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 10,
+          "min": 2.99,
+          "max": 4.12,
+          "mean": 3.4,
+          "median": 3.38,
+          "p90": 3.7,
+          "p95": 3.91,
+          "stdDev": 0.32
+        }
+      },
+      "faulted": {
+        "phase": "faulted_proxy",
+        "totalRequests": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 10,
+          "min": 153.52,
+          "max": 154.61,
+          "mean": 153.91,
+          "median": 153.82,
+          "p90": 154.5,
+          "p95": 154.56,
+          "stdDev": 0.36
+        }
+      },
+      "overhead": {
+        "directMedianMs": 2.85,
+        "cleanMedianMs": 3.38,
+        "faultedMedianMs": 153.82,
+        "proxyOverheadMs": 0.53,
+        "proxyOverheadPercent": 18.6,
+        "faultLatencyIncreaseMs": 150.44
+      },
+      "minimization": null,
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:16.442Z",
+      "finishedAt": "2026-10-16T13:55:18.657Z",
+      "durationMs": 2218
+    },
+    {
+      "id": "cmvb15bt50042bcpguq3hnf3f",
+      "scenarioId": "deadline_exceeded",
+      "scenarioName": "Application Deadline Exceeded Reproducibility",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Failure reproduction rate (100%) met required threshold of 90%",
+      "warmupTrials": 2,
+      "measuredTrials": 10,
+      "observedReproductionRate": 1,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 10,
+          "min": 2.23,
+          "max": 3.88,
+          "mean": 2.92,
+          "median": 2.91,
+          "p90": 3.3,
+          "p95": 3.59,
+          "stdDev": 0.47
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 10,
+        "successCount": 10,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 10,
+          "min": 2.82,
+          "max": 4.68,
+          "mean": 3.56,
+          "median": 3.54,
+          "p90": 4.39,
+          "p95": 4.54,
+          "stdDev": 0.61
+        }
+      },
+      "faulted": {
+        "phase": "faulted_proxy",
+        "totalRequests": 10,
+        "successCount": 0,
+        "failureCount": 0,
+        "timeoutCount": 10,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 0,
+          "min": null,
+          "max": null,
+          "mean": null,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "stdDev": null
+        }
+      },
+      "overhead": {
+        "directMedianMs": 2.91,
+        "cleanMedianMs": 3.54,
+        "faultedMedianMs": null,
+        "proxyOverheadMs": 0.63,
+        "proxyOverheadPercent": 21.65,
+        "faultLatencyIncreaseMs": null
+      },
+      "minimization": null,
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:18.675Z",
+      "finishedAt": "2026-10-16T13:55:21.543Z",
+      "durationMs": 2872
+    },
+    {
+      "id": "cmvb15e1b0063bcpgvfu2oc8j",
+      "scenarioId": "connection_reset",
+      "scenarioName": "TCP Connection Reset Reproducibility",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Failure reproduction rate (100%) met required threshold of 80%",
+      "warmupTrials": 1,
+      "measuredTrials": 8,
+      "observedReproductionRate": 1,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 8,
+        "successCount": 8,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 8,
+          "min": 2.38,
+          "max": 3.04,
+          "mean": 2.72,
+          "median": 2.76,
+          "p90": 2.98,
+          "p95": 3.01,
+          "stdDev": 0.26
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 8,
+        "successCount": 8,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 8,
+          "min": 2.91,
+          "max": 3.77,
+          "mean": 3.31,
+          "median": 3.25,
+          "p90": 3.74,
+          "p95": 3.76,
+          "stdDev": 0.35
+        }
+      },
+      "faulted": {
+        "phase": "faulted_proxy",
+        "totalRequests": 8,
+        "successCount": 0,
+        "failureCount": 8,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 8,
+          "min": 5.65,
+          "max": 33.94,
+          "mean": 10.31,
+          "median": 7.57,
+          "p90": 15.75,
+          "p95": 24.85,
+          "stdDev": 9.59
+        }
+      },
+      "overhead": {
+        "directMedianMs": 2.76,
+        "cleanMedianMs": 3.25,
+        "faultedMedianMs": 7.57,
+        "proxyOverheadMs": 0.49,
+        "proxyOverheadPercent": 17.75,
+        "faultLatencyIncreaseMs": 4.32
+      },
+      "minimization": null,
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:21.560Z",
+      "finishedAt": "2026-10-16T13:55:21.919Z",
+      "durationMs": 362
+    },
+    {
+      "id": "cmvb15ebt007mbcpg0ahmq4nr",
+      "scenarioId": "bandwidth_throttle",
+      "scenarioName": "Bandwidth Restriction Transfer Degradation",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Observed latency increase (+99.82ms) matched target (+500ms) within ±4000ms tolerance",
+      "warmupTrials": 1,
+      "measuredTrials": 5,
+      "observedReproductionRate": null,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 5,
+          "min": 5.46,
+          "max": 19.24,
+          "mean": 9.34,
+          "median": 6.89,
+          "p90": 14.9,
+          "p95": 17.07,
+          "stdDev": 5.63
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 5,
+          "min": 6.47,
+          "max": 13.07,
+          "mean": 9.24,
+          "median": 8.7,
+          "p90": 11.59,
+          "p95": 12.33,
+          "stdDev": 2.4
+        }
+      },
+      "faulted": {
+        "phase": "faulted_proxy",
+        "totalRequests": 5,
+        "successCount": 5,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 5,
+          "min": 63.33,
+          "max": 114.05,
+          "mean": 91.85,
+          "median": 108.52,
+          "p90": 112.22,
+          "p95": 113.13,
+          "stdDev": 25.87
+        }
+      },
+      "overhead": {
+        "directMedianMs": 6.89,
+        "cleanMedianMs": 8.7,
+        "faultedMedianMs": 108.52,
+        "proxyOverheadMs": 1.81,
+        "proxyOverheadPercent": 26.27,
+        "faultLatencyIncreaseMs": 99.82
+      },
+      "minimization": null,
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:21.938Z",
+      "finishedAt": "2026-10-16T13:55:22.735Z",
+      "durationMs": 801
+    },
+    {
+      "id": "cmvb15eyg008nbcpgq7yajhvk",
+      "scenarioId": "minimization_quality",
+      "scenarioName": "Minimization Quality & Component Reduction",
+      "status": "completed",
+      "evaluationOutcome": "pass",
+      "outcomeReason": "Minimizer reduced components by 66.67% while preserving failure reproducibility",
+      "warmupTrials": 2,
+      "measuredTrials": 6,
+      "observedReproductionRate": 1,
+      "direct": {
+        "phase": "direct_baseline",
+        "totalRequests": 6,
+        "successCount": 6,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 6,
+          "min": 2.31,
+          "max": 3.86,
+          "mean": 2.95,
+          "median": 2.64,
+          "p90": 3.83,
+          "p95": 3.84,
+          "stdDev": 0.69
+        }
+      },
+      "clean": {
+        "phase": "clean_proxy",
+        "totalRequests": 6,
+        "successCount": 6,
+        "failureCount": 0,
+        "timeoutCount": 0,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 6,
+          "min": 2.94,
+          "max": 3.57,
+          "mean": 3.17,
+          "median": 3.14,
+          "p90": 3.42,
+          "p95": 3.49,
+          "stdDev": 0.23
+        }
+      },
+      "faulted": {
+        "phase": "faulted_proxy",
+        "totalRequests": 6,
+        "successCount": 0,
+        "failureCount": 0,
+        "timeoutCount": 6,
+        "unexpectedErrorCount": 0,
+        "latency": {
+          "sampleCount": 0,
+          "min": null,
+          "max": null,
+          "mean": null,
+          "median": null,
+          "p90": null,
+          "p95": null,
+          "stdDev": null
+        }
+      },
+      "overhead": {
+        "directMedianMs": 2.64,
+        "cleanMedianMs": 3.14,
+        "faultedMedianMs": null,
+        "proxyOverheadMs": 0.5,
+        "proxyOverheadPercent": 18.94,
+        "faultLatencyIncreaseMs": null
+      },
+      "minimization": {
+        "originalComponentCount": 3,
+        "minimizedComponentCount": 1,
+        "componentReductionPercent": 66.67,
+        "originalParameters": {
+          "faults": [
+            {
+              "type": "latency",
+              "name": "crucial_delay",
+              "latencyMs": 350,
+              "jitterMs": 10,
+              "stream": "downstream",
+              "toxicity": 1
+            },
+            {
+              "type": "bandwidth",
+              "name": "redundant_bandwidth",
+              "rateKbps": 800000,
+              "stream": "downstream",
+              "toxicity": 1
+            },
+            {
+              "type": "latency",
+              "name": "redundant_upstream",
+              "latencyMs": 0,
+              "jitterMs": 0,
+              "stream": "upstream",
+              "toxicity": 1
+            }
+          ]
+        },
+        "minimizedParameters": {
+          "faults": [
+            {
+              "type": "latency",
+              "name": "crucial_delay",
+              "latencyMs": 263,
+              "jitterMs": 0,
+              "stream": "downstream",
+              "toxicity": 1
+            }
+          ]
+        },
+        "attemptsUsed": 10,
+        "durationMs": 2835,
+        "reproductionVerified": true,
+        "budgetExhausted": false,
+        "isEmpiricalLocalMinimum": true
+      },
+      "cleanupStatus": "cleaned",
+      "startedAt": "2026-10-16T13:55:22.752Z",
+      "finishedAt": "2026-10-16T13:55:27.945Z",
+      "durationMs": 5195
+    }
+  ]
+}

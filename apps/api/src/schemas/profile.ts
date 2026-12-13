@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateTargetPath } from '../services/target-validator.js';
 
 export const LatencyFaultSchema = z.object({
   type: z.literal('latency'),
@@ -32,21 +33,37 @@ export const ResetFaultSchema = z.object({
   toxicity: z.number().min(0).max(1).default(1),
 });
 
+export const PacketLossFaultSchema = z.object({
+  type: z.literal('packet_loss'),
+  name: z.string().min(1).max(50).optional(),
+  lossPercentage: z.number().min(0).max(100),
+  stream: z.enum(['upstream', 'downstream', 'both']).default('downstream'),
+  toxicity: z.number().min(0).max(1).default(1),
+});
+
 export const FaultSchema = z.discriminatedUnion('type', [
   LatencyFaultSchema,
   TimeoutFaultSchema,
   BandwidthFaultSchema,
   ResetFaultSchema,
+  PacketLossFaultSchema,
 ]);
 
 export type Fault = z.infer<typeof FaultSchema>;
 
 export const TargetConfigDetailsSchema = z.object({
   type: z.literal('http').default('http'),
-  path: z.string().startsWith('/').max(200).default('/api/demo'),
+  path: z.string().default('/api/demo'),
   method: z.enum(['GET', 'HEAD']).default('GET'),
-}).refine((val) => !val.path.includes('://'), {
-  message: 'Target path must be a relative local path (e.g., /api/demo) and cannot contain full URLs or schemes',
+}).superRefine((val, ctx) => {
+  const result = validateTargetPath(val.path);
+  if (!result.valid) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: result.error || 'Invalid target path',
+      path: ['path'],
+    });
+  }
 });
 
 export const TargetConfigSchema = z.union([
@@ -67,7 +84,7 @@ export type SuccessCriteria = z.infer<typeof SuccessCriteriaSchema>;
 export const CreateProfileSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name must not exceed 100 characters'),
   description: z.string().max(500, 'Description must not exceed 500 characters').optional(),
-  engine: z.literal('toxiproxy').default('toxiproxy'),
+  engine: z.string().min(1).default('toxiproxy'),
   target: TargetConfigSchema.default({ type: 'http', path: '/api/demo', method: 'GET' }),
   faults: z.array(FaultSchema).min(1, 'At least one fault must be configured').max(10, 'Maximum 10 faults allowed'),
   requestCount: z.number().int().min(1).max(100).default(10),

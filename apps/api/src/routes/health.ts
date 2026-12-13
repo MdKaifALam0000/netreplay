@@ -2,6 +2,7 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { prisma } from '../services/db.js';
 import { toxiproxyService } from '../services/toxiproxy-service.js';
+import { recoveryService } from '../services/recovery-service.js';
 
 export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
   // Root liveness check
@@ -78,14 +79,14 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
         engineStatus = 'disconnected';
       }
 
-      const isReady = dbStatus === 'connected';
+      const isReady = dbStatus === 'connected' && recoveryService.getLastOutcome()?.engineHealthy !== false;
 
       if (!isReady) {
         return res.status(503).send({
           status: 'unhealthy',
           database: dbStatus,
           engine: engineStatus,
-          message: 'Database dependency is unavailable',
+          message: dbStatus === 'disconnected' ? 'Database dependency is unavailable' : 'System recovery required',
           timestamp: new Date().toISOString(),
         });
       }
@@ -96,6 +97,62 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
         engine: engineStatus,
         uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
+      });
+    }
+  );
+
+  // System Recovery Audit & Trigger Endpoint
+  app.get(
+    '/api/v1/system/recovery',
+    {
+      schema: {
+        tags: ['Health'],
+        summary: 'Inspect crash recovery status',
+        description: 'Returns the status and metrics of the last crash recovery sweep.',
+        response: {
+          200: z.object({
+            status: z.literal('ok'),
+            lastOutcome: z.record(z.string(), z.unknown()).nullable(),
+          }),
+        },
+      },
+    },
+    async (_req, res) => {
+      const lastOutcome = recoveryService.getLastOutcome();
+      return res.status(200).send({
+        status: 'ok',
+        lastOutcome: lastOutcome as any,
+      });
+    }
+  );
+
+  app.post(
+    '/api/v1/system/recovery',
+    {
+      schema: {
+        tags: ['Health'],
+        summary: 'Trigger manual crash recovery sweep',
+        description: 'Sweeps reserved NetReplay faults when no job is active and marks interrupted jobs.',
+        response: {
+          503: z.object({
+            status: z.literal('unhealthy'),
+            outcome: z.record(z.string(), z.unknown()),
+          }),
+          200: z.object({
+            status: z.literal('ok'),
+            outcome: z.record(z.string(), z.unknown()),
+          }),
+        },
+      },
+    },
+    async (_req, res) => {
+      const outcome = await recoveryService.performStartupRecovery();
+      if (!outcome.engineHealthy) {
+        return res.status(503).send({ status: 'unhealthy', outcome: { ...outcome } });
+      }
+      return res.status(200).send({
+        status: 'ok',
+        outcome: outcome as any,
       });
     }
   );

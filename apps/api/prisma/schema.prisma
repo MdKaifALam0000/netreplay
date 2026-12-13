@@ -42,6 +42,9 @@ model Run {
   requests        RequestResult[]
   events          RunEvent[]
   minimizations   Minimization[]
+  diagnoses       Diagnosis[]
+  referenceComparisons Comparison[] @relation("ReferenceRun")
+  candidateComparisons Comparison[] @relation("CandidateRun")
 
   @@index([profileId])
   @@index([status])
@@ -130,3 +133,105 @@ model MinimizationAttempt {
   @@index([minimizationId])
   @@index([minimizationId, attemptNumber])
 }
+
+model BenchmarkRun {
+  id               String           @id @default(cuid())
+  scenarioId       String           // clean_proxy_baseline, fixed_latency, deadline_exceeded, connection_reset, minimization_quality
+  scenarioName     String
+  status           String           @default("queued") // queued, running, completed, failed, cancelled
+  configSnapshot   String           // Serialized JSON of scenario configuration and options
+  environmentInfo  String?          // Serialized JSON of engine versions, host/platform info
+  warmupTrials     Int              @default(3)
+  measuredTrials   Int              @default(10)
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  durationMs       Int?
+  summary          String?          // Serialized JSON of benchmark summary metrics
+  cleanupStatus    String           @default("cleaned") // cleaned, cleanup_failed
+  errorCode        String?
+  errorMessage     String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  trials           BenchmarkTrial[]
+
+  @@index([scenarioId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model BenchmarkTrial {
+  id               String       @id @default(cuid())
+  benchmarkRunId   String
+  phase            String       // direct_baseline, clean_proxy, faulted_proxy, minimization
+  trialIndex       Int
+  isWarmup         Boolean      @default(false)
+  outcome          String       // success, failure, timeout, error
+  statusCode       Int?
+  latencyMs        Float
+  errorCategory    String?
+  expectedFailure  Boolean      @default(false)
+  infraError       Boolean      @default(false)
+  details          String?      // Serialized JSON details
+  timestamp        DateTime     @default(now())
+
+  benchmarkRun     BenchmarkRun @relation(fields: [benchmarkRunId], references: [id], onDelete: Cascade)
+
+  @@index([benchmarkRunId])
+  @@index([benchmarkRunId, phase])
+}
+
+model Diagnosis {
+  id                  String   @id @default(cuid())
+  runId               String
+  version             Int      @default(1)
+  status              String   // completed, partial, insufficient_evidence
+  confidence          String   // high, medium, low, insufficient
+  confidenceRationale String
+  summary             String
+  findings            String   // Serialized JSON array of DiagnosisFinding
+  likelyCauses        String   // Serialized JSON array of DiagnosisLikelyCause
+  evidence            String   // Serialized JSON of supporting evidence
+  limitations         String   // Serialized JSON array of DiagnosisLimitation
+  recommendedChecks   String   // Serialized JSON array of RecommendedCheck
+  engineContext       String   // Serialized JSON of engine metadata & active faults
+  ruleEngineVersion   String   @default("1.0.0")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  run                 Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId])
+  @@index([runId, version])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Comparison {
+  id                    String   @id @default(cuid())
+  referenceRunId        String
+  candidateRunId        String
+  mode                  String   // baseline_vs_faulted, before_vs_after, original_vs_replay, minimization, benchmark_regression
+  classification        String   // improved, regressed, unchanged, inconclusive
+  summary               String
+  isCompatible          Boolean  @default(true)
+  incompatibilityReason String?
+  compatibilityWarnings String?  // Serialized JSON of string[]
+  thresholds            String   // Serialized JSON of ComparisonThresholds
+  metrics               String   // Serialized JSON of MetricComparisonResult[]
+  findings              String   // Serialized JSON of RegressionFinding[]
+  statisticalTests      String?  // Serialized JSON of StatisticalTestResult[]
+  algorithmVersion      String   @default("1.0.0")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  referenceRun          Run      @relation("ReferenceRun", fields: [referenceRunId], references: [id], onDelete: Cascade)
+  candidateRun          Run      @relation("CandidateRun", fields: [candidateRunId], references: [id], onDelete: Cascade)
+
+  @@index([referenceRunId])
+  @@index([candidateRunId])
+  @@index([mode])
+  @@index([classification])
+  @@index([createdAt])
+}
+

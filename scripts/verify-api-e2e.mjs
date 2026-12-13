@@ -13,6 +13,7 @@ async function runCompleteE2EJourney() {
   const TOXIPROXY_CONTROL = process.env.TOXIPROXY_CONTROL_URL || 'http://127.0.0.1:8474';
   const TARGET_DIRECT = process.env.TEST_TARGET_DIRECT_URL || 'http://127.0.0.1:3000';
   const TARGET_PROXY = process.env.TEST_TARGET_PROXY_URL || 'http://127.0.0.1:8666';
+  const testName = 'e2e-' + crypto.randomUUID();
   const PROXY_NAME = process.env.TOXIPROXY_PROXY_NAME || 'netreplay-demo';
 
   // --------------------------------------------------------------------------
@@ -35,8 +36,8 @@ async function runCompleteE2EJourney() {
     upstream: 'test-target:3000',
     enabled: true,
   });
-  await adapter.clearFaults(PROXY_NAME);
-  console.log(`  ✔ Proxy '${PROXY_NAME}' ensured and cleared of faults`);
+  assert.equal((await adapter.client.listToxics(PROXY_NAME)).length, 0, 'E2E requires an idle proxy');
+
 
   // --------------------------------------------------------------------------
   // Stage 2: Direct Baseline vs Clean Proxy Measurements
@@ -58,24 +59,26 @@ async function runCompleteE2EJourney() {
   // Stage 3: Low-Level Fault Injection & Cleanup Verification
   // --------------------------------------------------------------------------
   console.log('\n[3/14] Testing Adapter Fault Injection (+200ms) & Guaranteed Cleanup...');
-  await adapter.applyFault(PROXY_NAME, {
-    type: 'latency',
-    name: 'e2e_test_latency',
-    latencyMs: 200,
-    jitterMs: 0,
-    stream: 'downstream',
-    toxicity: 1.0,
-  });
+  let clearedCount;
+  try {
+    await adapter.applyFault(PROXY_NAME, {
+      type: 'latency',
+      name: testName,
+      latencyMs: 200,
+      jitterMs: 0,
+      stream: 'downstream',
+      toxicity: 1.0,
+    });
 
-  const faultStart = performance.now();
-  const faultRes = await fetch(`${TARGET_PROXY}/api/demo`);
-  const faultDuration = performance.now() - faultStart;
-  assert.equal(faultRes.status, 200);
-  assert.ok(faultDuration >= 180, `Faulted latency (${faultDuration.toFixed(2)}ms) should reflect +200ms injection`);
-  console.log(`  ✔ Fault-injected proxy request: 200 OK (${faultDuration.toFixed(2)}ms - delta: +${(faultDuration - cleanDuration).toFixed(2)}ms)`);
-
-  // Cleanup fault
-  const clearedCount = await adapter.clearFaults(PROXY_NAME);
+    const faultStart = performance.now();
+    const faultRes = await fetch(`${TARGET_PROXY}/api/demo`);
+    const faultDuration = performance.now() - faultStart;
+    assert.equal(faultRes.status, 200);
+    assert.ok(faultDuration >= 180, `Faulted latency (${faultDuration.toFixed(2)}ms) should reflect +200ms injection`);
+    console.log(`  ✔ Fault-injected proxy request: 200 OK (${faultDuration.toFixed(2)}ms - delta: +${(faultDuration - cleanDuration).toFixed(2)}ms)`);
+  } finally {
+    clearedCount = await adapter.clearFaults(PROXY_NAME, new Set([testName]));
+  }
   assert.ok(clearedCount >= 1, 'clearFaults must remove active toxic');
 
   // Verify state restored
@@ -378,7 +381,6 @@ async function runCompleteE2EJourney() {
     await app.close();
     await prisma.$disconnect();
     // Final defensive cleanup
-    await adapter.clearFaults(PROXY_NAME).catch(() => {});
   }
 }
 

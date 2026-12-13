@@ -1,0 +1,22 @@
+{
+  "name": "CLI Created Test Profile",
+  "description": "Profile created via NetReplay CLI test",
+  "engine": "toxiproxy",
+  "target": {
+    "type": "http",
+    "path": "/api/demo",
+    "method": "GET"
+  },
+  "faults": [
+    {
+      "type": "latency",
+      "latencyMs": 100,
+      "jitterMs": 10,
+      "stream": "downstream",
+      "toxicity": 1
+    }
+  ],
+  "requestCount": 5,
+  "requestTimeoutMs": 2000,
+  "tags": ["cli", "test"]
+}

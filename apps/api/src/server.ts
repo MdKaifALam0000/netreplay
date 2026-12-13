@@ -8,10 +8,14 @@
 import { buildApp } from './app.js';
 import { config } from './config.js';
 import { disconnectDb } from './services/db.js';
-import { toxiproxyService } from './services/toxiproxy-service.js';
+import { engineRegistry } from './engines/index.js';
+import { recoveryService } from './services/recovery-service.js';
 
 async function start() {
   const app = await buildApp();
+
+  // Run safe crash recovery sweep to clear any stale toxics and recover interrupted runs
+  await recoveryService.performStartupRecovery();
 
   try {
     const address = await app.listen({
@@ -24,7 +28,7 @@ async function start() {
     console.log(`  🩺 Health Endpoint: ${address}/health`);
     console.log(`============================================================\n`);
   } catch (err) {
-    app.log.error(err);
+    app.log.error('API startup failed');
     process.exit(1);
   }
 
@@ -39,13 +43,14 @@ async function start() {
 
     try {
       await app.close();
-      // Ensure any lingering faults on the proxy are cleared
-      await toxiproxyService.clearFaults().catch(() => {});
+      // Ensure any lingering faults across all registered engines are cleared
+      await engineRegistry.clearAllFaults().catch(() => {});
+      await engineRegistry.closeAll().catch(() => {});
       await disconnectDb().catch(() => {});
       console.log('[API] Shutdown complete.');
       process.exit(0);
     } catch (err) {
-      console.error('[API] Error during shutdown:', err);
+      console.error('[API] Error during shutdown:');
       process.exit(1);
     }
   };

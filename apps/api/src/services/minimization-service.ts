@@ -63,19 +63,17 @@ function formatAttempt(record: any): MinimizationAttemptResponse {
   };
 }
 
+import { benchmarkRunner } from './benchmark-runner.js';
+
 export class MinimizationService {
   async start(runId: string, input: StartMinimizationInput): Promise<MinimizationResponse> {
-    if (experimentRunner.isBusy()) {
-      const activeId = experimentRunner.getActiveRunId();
+    if (experimentRunner.isBusy() || minimizerEngine.isBusy() || benchmarkRunner.isBusy()) {
+      const activeId =
+        experimentRunner.getActiveRunId() ||
+        minimizerEngine.getActiveMinimizationId() ||
+        benchmarkRunner.getActiveBenchmarkId();
       throw new ConflictError(
-        `An experiment run is currently executing on the proxy (Run ID: '${activeId}'). Concurrent minimization is not permitted.`
-      );
-    }
-
-    if (minimizerEngine.isBusy()) {
-      const activeMinId = minimizerEngine.getActiveMinimizationId();
-      throw new ConflictError(
-        `Another failure minimization job is already running (Minimization ID: '${activeMinId}'). Concurrent minimization is not permitted.`
+        `A network experiment, failure minimization, or benchmark is already in progress (Active ID: '${activeId}'). Concurrent proxy operations are not permitted.`
       );
     }
 
@@ -119,8 +117,8 @@ export class MinimizationService {
     // Run asynchronously in the background
     minimizerEngine
       .execute(minimization.id, parsedSnapshot, input)
-      .catch((err) => {
-        console.error(`[Minimizer] Unhandled failure in background job ${minimization.id}:`, err);
+      .catch(() => {
+        console.error(`[Minimizer] Unhandled failure in background job ${minimization.id}:`);
       });
 
     return formatMinimization(minimization);

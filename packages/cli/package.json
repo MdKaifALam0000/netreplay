@@ -1,0 +1,20 @@
+{
+  "name": "@netreplay/cli",
+  "version": "1.0.0",
+  "description": "Production-grade command-line interface for NetReplay",
+  "type": "module",
+  "bin": {
+    "netreplay": "./bin/netreplay.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "private": true
+}

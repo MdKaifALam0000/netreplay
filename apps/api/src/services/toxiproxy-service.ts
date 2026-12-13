@@ -1,13 +1,11 @@
 /**
- * NetReplay Toxiproxy Adapter Service Wrapper
+ * NetReplay Toxiproxy Adapter Service Wrapper (Step 9 Compatible)
  *
- * Integrates the reusable Step 2 JavaScript adapter into the TypeScript Fastify API,
- * providing strong typing, connection pooling, and engine health checks.
+ * Provides backwards-compatible bridge to ToxiproxyFaultEngine, ensuring existing
+ * services and tests continue operating without regressions.
  */
 
-import { config } from '../config.js';
-// @ts-expect-error - JavaScript package without ambient types
-import { ToxiproxyAdapter } from '../../../../packages/toxiproxy/src/index.js';
+import { toxiproxyEngine, ToxiproxyFaultEngine } from '../engines/index.js';
 
 export interface ToxiproxyHealth {
   id: string;
@@ -28,101 +26,72 @@ export interface EngineInfo {
 }
 
 export class ToxiproxyService {
-  private adapter: any;
-  public readonly controlUrl: string;
-  public readonly proxyName: string;
-  public readonly trafficUrl: string;
+  private engine: ToxiproxyFaultEngine;
 
-  constructor(options?: { controlUrl?: string; proxyName?: string; trafficUrl?: string; adapter?: any }) {
-    this.controlUrl = options?.controlUrl || config.toxiproxyControlUrl;
-    this.proxyName = options?.proxyName || config.toxiproxyProxyName;
-    this.trafficUrl = options?.trafficUrl || config.testTargetProxyUrl;
-
-    if (options?.adapter) {
-      this.adapter = options.adapter;
-    } else {
-      this.adapter = new ToxiproxyAdapter({
-        baseUrl: this.controlUrl,
-        userAgent: 'NetReplay-FastifyApi/1.0',
-      });
-    }
+  constructor(engine?: ToxiproxyFaultEngine) {
+    this.engine = engine || toxiproxyEngine;
   }
 
-  /**
-   * Returns engine capability metadata.
-   */
+  public get controlUrl(): string {
+    return this.engine.controlUrl;
+  }
+
+  public get proxyName(): string {
+    return this.engine.proxyName;
+  }
+
+  public get trafficUrl(): string {
+    return this.engine.trafficUrl;
+  }
+
   async getEngineInfo(): Promise<EngineInfo> {
-    let healthy = false;
-    try {
-      const health = await this.adapter.checkHealth();
-      healthy = Boolean(health?.healthy);
-    } catch {
-      healthy = false;
-    }
-
+    const meta = this.engine.getMetadata();
+    const health = await this.engine.checkHealth();
     return {
-      id: 'toxiproxy',
-      name: 'Shopify Toxiproxy',
+      id: meta.id,
+      name: meta.name,
       configured: true,
-      healthy,
-      description: 'L4/L7 TCP proxy fault injection engine supporting latency, timeouts, bandwidth limits, and TCP resets.',
+      healthy: health.healthy,
+      description: meta.description,
     };
   }
 
-  /**
-   * Retrieves detailed Toxiproxy engine status and version.
-   */
   async getHealth(): Promise<ToxiproxyHealth> {
-    const health = await this.adapter.checkHealth();
+    const health = await this.engine.checkHealth();
     return {
       id: 'toxiproxy',
       name: 'Shopify Toxiproxy',
-      version: String(health.version || 'unknown'),
-      healthy: Boolean(health.healthy),
-      controlUrl: this.controlUrl,
-      proxyName: this.proxyName,
-      trafficUrl: this.trafficUrl,
+      version: health.version,
+      healthy: health.healthy,
+      controlUrl: this.engine.controlUrl,
+      proxyName: this.engine.proxyName,
+      trafficUrl: this.engine.trafficUrl,
     };
   }
 
-  /**
-   * Ensures the proxy listener is ready and pointing to the test target.
-   */
   async ensureProxyReady(): Promise<any> {
-    return await this.adapter.ensureProxy({
-      name: this.proxyName,
-      listen: '0.0.0.0:8666',
-      upstream: 'test-target:3000',
-      enabled: true,
-    });
+    return await this.engine.ensureProxyReady();
   }
 
-  /**
-   * Applies an internal NetReplay fault.
-   */
   async applyFault(fault: any): Promise<any> {
-    return await this.adapter.applyFault(this.proxyName, fault);
+    return await this.engine.applyFault(fault);
   }
 
-  /**
-   * Removes a specific named fault.
-   */
   async removeFault(faultName: string): Promise<boolean> {
-    return await this.adapter.removeFault(this.proxyName, faultName);
+    return await this.engine.removeFault(faultName);
   }
 
-  /**
-   * Clears all active faults on the proxy.
-   */
   async clearFaults(): Promise<number> {
-    return await this.adapter.clearFaults(this.proxyName);
+    return await this.engine.clearAllFaults();
   }
 
-  /**
-   * Executes callback within scoped fault lifecycle.
-   */
   async withFault<T>(fault: any, callback: () => Promise<T>): Promise<T> {
-    return await this.adapter.withFault(this.proxyName, fault, callback);
+    const applied = await this.applyFault(fault);
+    try {
+      return await callback();
+    } finally {
+      await this.removeFault(applied.name);
+    }
   }
 }
 

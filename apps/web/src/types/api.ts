@@ -16,12 +16,38 @@ export interface V1HealthResponse {
   timestamp: string;
 }
 
+export interface EngineCapabilities {
+  supportedFaultTypes: string[];
+  supportedStreams: string[];
+  parameterLimits: {
+    minLatencyMs?: number;
+    maxLatencyMs?: number;
+    minJitterMs?: number;
+    maxJitterMs?: number;
+    minTimeoutMs?: number;
+    maxTimeoutMs?: number;
+    minBandwidthKbps?: number;
+    maxBandwidthKbps?: number;
+    maxPacketLossPercentage?: number;
+  };
+  supportsStateCapture: boolean;
+  supportsStateRestore: boolean;
+  supportsTrafficShaping: boolean;
+  requiresPrivilegedAccess: boolean;
+  executionBoundary: 'user_space_proxy' | 'kernel_namespace';
+}
+
 export interface EngineInfo {
   id: string;
   name: string;
+  version?: string;
+  type?: 'proxy' | 'kernel_netem' | 'mock';
   configured: boolean;
   healthy: boolean;
   description: string;
+  interfaceVersion?: string;
+  capabilities?: EngineCapabilities;
+  healthMessage?: string;
 }
 
 export interface EnginesResponse {
@@ -29,21 +55,24 @@ export interface EnginesResponse {
 }
 
 export interface ToxiproxyEngineInfo {
-  engine: 'toxiproxy';
-  configured: boolean;
+  engine?: 'toxiproxy';
+  id?: string;
+  name?: string;
+  configured?: boolean;
   healthy: boolean;
   version?: string;
-  proxyName: string;
+  proxyName?: string;
+  trafficUrl?: string;
   error?: string;
 }
 
 // Fault Types
-export type FaultType = 'latency' | 'timeout' | 'bandwidth' | 'reset' | 'reset_peer';
+export type FaultType = 'latency' | 'timeout' | 'bandwidth' | 'reset' | 'reset_peer' | 'packet_loss';
 
 export interface BaseFault {
   type: FaultType;
   name?: string;
-  stream?: 'upstream' | 'downstream';
+  stream?: 'upstream' | 'downstream' | 'both';
   toxicity?: number;
 }
 
@@ -67,7 +96,12 @@ export interface ResetFault extends BaseFault {
   type: 'reset' | 'reset_peer';
 }
 
-export type Fault = LatencyFault | TimeoutFault | BandwidthFault | ResetFault;
+export interface PacketLossFault extends BaseFault {
+  type: 'packet_loss';
+  lossPercentage: number;
+}
+
+export type Fault = LatencyFault | TimeoutFault | BandwidthFault | ResetFault | PacketLossFault;
 
 export interface TargetConfig {
   type: 'http';
@@ -100,7 +134,7 @@ export interface Profile {
 export interface CreateProfileInput {
   name: string;
   description?: string;
-  engine?: 'toxiproxy';
+  engine?: string;
   target?: TargetConfig | 'local-test-target';
   faults: Fault[];
   requestCount?: number;
@@ -159,6 +193,10 @@ export interface RunSummary {
   maxLatencyMs: number;
   medianLatencyMs: number;
   meanLatencyMs: number;
+  p90LatencyMs?: number;
+  p95LatencyMs?: number;
+  errorRate?: number;
+  timeoutRate?: number;
   successCriteriaMet?: boolean;
 }
 
@@ -173,6 +211,7 @@ export interface Run {
   summary?: RunSummary | null;
   errorCode?: string | null;
   errorMessage?: string | null;
+  cleanupStatus?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -357,4 +396,468 @@ export interface MinimizationAttemptsResponse {
   items: MinimizationAttempt[];
   total: number;
 }
+
+// ============================================================================
+// Benchmark Types
+// ============================================================================
+
+export type BenchmarkScenarioId =
+  | 'clean_proxy_baseline'
+  | 'fixed_latency'
+  | 'deadline_exceeded'
+  | 'connection_reset'
+  | 'bandwidth_throttle'
+  | 'minimization_quality';
+
+export interface BenchmarkScenarioDefinition {
+  id: BenchmarkScenarioId;
+  name: string;
+  description: string;
+  category: 'correctness' | 'reproducibility' | 'minimization' | 'overhead';
+  target: { path: string; method: 'GET' | 'HEAD' };
+  faults: Fault[];
+  expectedPredicate?: FailurePredicate;
+  defaultWarmupTrials: number;
+  defaultMeasuredTrials: number;
+  defaultTimeoutMs: number;
+  minReproductionRateThreshold?: number;
+  expectedLatencyIncreaseMs?: number;
+  acceptableTimingToleranceMs?: number;
+  includesMinimization: boolean;
+}
+
+export interface LatencyMetrics {
+  sampleCount: number;
+  min: number | null;
+  max: number | null;
+  mean: number | null;
+  median: number | null;
+  p90: number | null;
+  p95: number | null;
+  stdDev: number | null;
+}
+
+export interface PhaseSummary {
+  phase: string;
+  totalRequests: number;
+  successCount: number;
+  failureCount: number;
+  timeoutCount: number;
+  unexpectedErrorCount: number;
+  latency: LatencyMetrics;
+}
+
+export interface OverheadMetrics {
+  directMedianMs: number | null;
+  cleanMedianMs: number | null;
+  faultedMedianMs: number | null;
+  proxyOverheadMs: number | null;
+  proxyOverheadPercent: number | null;
+  faultLatencyIncreaseMs: number | null;
+}
+
+export interface MinimizationBenchmarkMetrics {
+  originalComponentCount: number;
+  minimizedComponentCount: number;
+  componentReductionPercent: number;
+  originalParameters: Record<string, any>;
+  minimizedParameters: Record<string, any>;
+  attemptsUsed: number;
+  durationMs: number;
+  reproductionVerified: boolean;
+  budgetExhausted: boolean;
+  isEmpiricalLocalMinimum: boolean;
+}
+
+export interface BenchmarkSummary {
+  scenarioId: string;
+  scenarioName: string;
+  category: string;
+  warmupTrials: number;
+  measuredTrials: number;
+  reproductionRate: number | null;
+  expectedFailureMatched: boolean | null;
+  direct: PhaseSummary | null;
+  clean: PhaseSummary | null;
+  faulted: PhaseSummary | null;
+  overhead: OverheadMetrics | null;
+  minimization: MinimizationBenchmarkMetrics | null;
+  evaluationOutcome: 'pass' | 'fail' | 'inconclusive';
+  outcomeReason: string;
+}
+
+export interface BenchmarkRun {
+  id: string;
+  scenarioId: string;
+  scenarioName: string;
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  configSnapshot: Record<string, any>;
+  environmentInfo?: Record<string, any> | null;
+  warmupTrials: number;
+  measuredTrials: number;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  durationMs?: number | null;
+  summary?: BenchmarkSummary | null;
+  cleanupStatus: string;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BenchmarkTrial {
+  id: string;
+  benchmarkRunId: string;
+  phase: string;
+  trialIndex: number;
+  isWarmup: boolean;
+  outcome: string;
+  statusCode?: number | null;
+  latencyMs: number;
+  errorCategory?: string | null;
+  expectedFailure: boolean;
+  infraError: boolean;
+  details?: Record<string, any> | null;
+  timestamp: string;
+}
+
+export interface StartBenchmarkInput {
+  scenarioId: BenchmarkScenarioId;
+  warmupTrials?: number;
+  measuredTrials?: number;
+  requestTimeoutMs?: number;
+  deadlineSeconds?: number;
+}
+
+// ----------------------------------------------------------------------------
+// Failure Diagnosis & Root-Cause Analysis Types
+// ----------------------------------------------------------------------------
+export type DiagnosisStatus = 'completed' | 'partial' | 'insufficient_evidence';
+export type DiagnosisConfidence = 'high' | 'medium' | 'low' | 'insufficient';
+export type DiagnosisFindingCategory =
+  | 'latency_deadline'
+  | 'connection_reset'
+  | 'timeout'
+  | 'http_5xx'
+  | 'bandwidth_slowdown'
+  | 'instability'
+  | 'cleanup_failure'
+  | 'baseline_anomaly'
+  | 'general';
+
+export interface DiagnosisFinding {
+  id: string;
+  category: DiagnosisFindingCategory;
+  title: string;
+  description: string;
+  evidence: string[];
+  confirmed: boolean;
+}
+
+export interface DiagnosisLikelyCause {
+  id: string;
+  rank: number;
+  ruleId: string;
+  hypothesis: string;
+  explanation: string;
+  supportingEvidence: string[];
+  counterEvidence?: string[];
+  confidence: DiagnosisConfidence;
+  isHypothesis: boolean;
+}
+
+export interface DiagnosisLimitation {
+  missingEvidence: string;
+  impact: string;
+}
+
+export interface RecommendedCheck {
+  check: string;
+  action: string;
+  rationale: string;
+}
+
+export interface DiagnosisEvidence {
+  requestSummary?: {
+    total: number;
+    success: number;
+    failed: number;
+    timeout: number;
+    medianLatencyMs?: number;
+    maxLatencyMs?: number;
+    errorCategories: Record<string, number>;
+    statusCodes: Record<string, number>;
+  };
+  temporalCorrelation?: {
+    faultAppliedAt?: string;
+    faultRemovedAt?: string;
+    allFailuresDuringFaultWindow: boolean;
+    errorsWithinWindowCount: number;
+    errorsOutsideWindowCount: number;
+    temporalOrderingCertain: boolean;
+  };
+  baselineComparison?: {
+    baselineRunId?: string;
+    baselineMedianLatencyMs?: number;
+    faultedMedianLatencyMs?: number;
+    observedDeltaMs?: number;
+    compatible: boolean;
+    incompatibilityReason?: string;
+  };
+  replayComparison?: {
+    replayedFromRunId?: string;
+    originalMedianLatencyMs?: number;
+    replayMedianLatencyMs?: number;
+    varianceMs?: number;
+    reproduced: boolean;
+    compatible: boolean;
+    incompatibilityReason?: string;
+  };
+  cleanupStatus?: {
+    cleaned: boolean;
+    errorCode?: string | null;
+    errorMessage?: string | null;
+  };
+}
+
+export interface DiagnosisResponse {
+  id: string;
+  runId: string;
+  version: number;
+  status: DiagnosisStatus;
+  confidence: DiagnosisConfidence;
+  confidenceRationale: string;
+  summary: string;
+  findings: DiagnosisFinding[];
+  likelyCauses: DiagnosisLikelyCause[];
+  evidence: DiagnosisEvidence;
+  limitations: DiagnosisLimitation[];
+  recommendedChecks: RecommendedCheck[];
+  engineContext: {
+    engineId: string;
+    engineVersion?: string;
+    activeFaults: Array<{
+      type: string;
+      direction?: string;
+      params: Record<string, any>;
+    }>;
+  };
+  ruleEngineVersion: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ============================================================================
+// Scenarios (Step 12)
+// ============================================================================
+
+export type ScenarioCategory =
+  | 'latency'
+  | 'jitter'
+  | 'packet_loss'
+  | 'bandwidth'
+  | 'timeout'
+  | 'reset'
+  | 'compound'
+  | 'minimization';
+
+export interface ScenarioParameterSpec {
+  name: string;
+  label: string;
+  type: 'number' | 'string' | 'boolean';
+  min?: number;
+  max?: number;
+  default: number | string | boolean;
+  unit?: string;
+  description: string;
+}
+
+export interface ScenarioDefinition {
+  id: string;
+  name: string;
+  description: string;
+  category: ScenarioCategory;
+  version: string;
+  isBuiltIn: boolean;
+  engine: string;
+  requiredCapabilities: string[];
+  target: TargetConfig;
+  faults: Fault[];
+  requestCount: number;
+  requestTimeoutMs: number;
+  maxDurationMs: number;
+  expectedBehavior: string;
+  suggestedProcedure: string;
+  safetyConstraints: string[];
+  tags: string[];
+  editableParameters: Record<string, ScenarioParameterSpec>;
+}
+
+export interface ScenarioResponse extends ScenarioDefinition {
+  isAvailable: boolean;
+  engineStatus: 'healthy' | 'degraded' | 'unavailable';
+  availabilityReason?: string | null;
+}
+
+export interface ScenarioOverrides {
+  latencyMs?: number;
+  jitterMs?: number;
+  rateKbps?: number;
+  requestCount?: number;
+  requestTimeoutMs?: number;
+  targetPath?: string;
+}
+
+export interface ScenarioValidationResult {
+  scenarioId: string;
+  valid: boolean;
+  engine: string;
+  engineHealthy: boolean;
+  capabilitiesSupported: boolean;
+  missingCapabilities: string[];
+  errors: string[];
+  resolvedConfig?: ConfigSnapshot;
+}
+
+export interface ListScenariosQuery {
+  category?: ScenarioCategory;
+  tag?: string;
+  engine?: string;
+}
+
+// --- Experiment Comparison Types (Step 13) ---
+export type ComparisonMode =
+  | 'baseline_vs_faulted'
+  | 'before_vs_after'
+  | 'original_vs_replay'
+  | 'minimization'
+  | 'benchmark_regression';
+
+export type ComparisonClassification =
+  | 'improved'
+  | 'regressed'
+  | 'unchanged'
+  | 'inconclusive';
+
+export type ComparisonMetricType =
+  | 'medianLatency'
+  | 'meanLatency'
+  | 'p90Latency'
+  | 'p95Latency'
+  | 'maxLatency'
+  | 'errorRate'
+  | 'timeoutRate'
+  | 'reproductionRate';
+
+export interface ComparisonThresholds {
+  latencyThresholdMs: number;
+  latencyThresholdPercent: number;
+  errorRateThreshold: number;
+  timeoutRateThreshold: number;
+  reproductionTolerance: number;
+  minSampleSize: number;
+  bestEffort: boolean;
+  significanceAlpha: number;
+}
+
+export interface MetricComparisonResult {
+  metric: ComparisonMetricType;
+  label: string;
+  unit: string;
+  referenceValue: number | null;
+  candidateValue: number | null;
+  absoluteDiff: number | null;
+  relativeDiffPercent: number | null;
+  status: ComparisonClassification;
+  meaningful: boolean;
+  warning?: string;
+}
+
+export interface StatisticalTestResult {
+  testName: string;
+  metric: string;
+  statistic: number;
+  pValue: number;
+  alpha: number;
+  statisticallySignificant: boolean;
+  assumptions: string[];
+  interpretation: string;
+  warning?: string;
+}
+
+export interface RegressionFinding {
+  id: string;
+  rule: string;
+  severity: 'critical' | 'warning' | 'info';
+  metric: string;
+  title: string;
+  description: string;
+  referenceValue: number | null;
+  candidateValue: number | null;
+  diffText: string;
+  thresholdText: string;
+  isRegression: boolean;
+}
+
+export interface RunSummarySnapshot {
+  id: string;
+  profileName?: string;
+  status: string;
+  target?: {
+    path?: string;
+    method?: string;
+  };
+  faults: any[];
+  sampleCount: number;
+  successCount: number;
+  failureCount: number;
+  timeoutCount: number;
+  medianLatencyMs?: number;
+  meanLatencyMs?: number;
+  p90LatencyMs?: number;
+  p95LatencyMs?: number;
+  maxLatencyMs?: number;
+  errorRate: number;
+  timeoutRate: number;
+  createdAt: string;
+}
+
+export interface ComparisonResponse {
+  id: string;
+  referenceRunId: string;
+  candidateRunId: string;
+  referenceRun: RunSummarySnapshot;
+  candidateRun: RunSummarySnapshot;
+  mode: ComparisonMode;
+  classification: ComparisonClassification;
+  summary: string;
+  isCompatible: boolean;
+  incompatibilityReason?: string | null;
+  compatibilityWarnings: string[];
+  thresholds: ComparisonThresholds;
+  metrics: MetricComparisonResult[];
+  findings: RegressionFinding[];
+  statisticalTests: StatisticalTestResult[];
+  algorithmVersion: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateComparisonBody {
+  referenceRunId: string;
+  candidateRunId: string;
+  mode?: ComparisonMode;
+  thresholds?: Partial<ComparisonThresholds>;
+  bestEffort?: boolean;
+}
+
+export interface ListComparisonsQuery {
+  runId?: string;
+  mode?: ComparisonMode;
+  classification?: ComparisonClassification;
+  limit?: number;
+  page?: number;
+}
+
 

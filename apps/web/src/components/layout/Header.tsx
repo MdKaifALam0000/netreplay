@@ -21,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
     if (pathname.startsWith('/runs/') && pathname !== '/runs') return { title: 'Run Details', subtitle: 'Inspection, measurement traces, and replay' };
     if (pathname === '/runs') return { title: 'Experiment Runs', subtitle: 'Historical execution runs and audit log' };
     if (pathname === '/compare') return { title: 'Run Comparison', subtitle: 'Side-by-side latency and reliability variance' };
+    if (pathname.startsWith('/benchmarks')) return { title: 'Evaluation & Benchmarks', subtitle: 'Research-grade timing correctness, reproducibility, and overhead analysis' };
     return { title: 'NetReplay', subtitle: 'Network failure reproduction platform' };
   };
 

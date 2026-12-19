@@ -1,9 +1,13 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version),
+  },
   plugins: [react()],
   resolve: {
     alias: {
@@ -11,7 +15,8 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: Number(process.env.WEB_PORT ?? 5173),
+    strictPort: true,
     host: '127.0.0.1',
     proxy: {
       '/api': {

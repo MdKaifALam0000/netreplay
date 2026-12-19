@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, master]
 
+env:
+  DATABASE_URL: file:./dev.db
+
 permissions:
   contents: read
 
@@ -53,6 +56,7 @@ jobs:
 
       - name: Validate Example CI Configurations
         run: |
+          npm run build:cli
           node packages/cli/bin/netreplay.js ci validate --config netreplay-ci.json
           node packages/cli/bin/netreplay.js ci validate --config examples/ci/netreplay-ci.json
 
@@ -126,6 +130,9 @@ jobs:
       - name: Run Web Component & Form Tests
         run: npm run test:web
 
+      - name: Start the API for live CLI validation
+        run: docker compose up -d --build --wait api
+
       - name: Run CLI Test Suite
         run: npm run test:cli
 
@@ -136,7 +143,7 @@ jobs:
         run: npm run test:smoke
 
       - name: Run Complete End-to-End Validation Journey
-        run: npm run test:e2e
+        run: npm run build:api && npm run test:e2e
 
       - name: Run Emergency Fault Recovery Reset
         if: always()
@@ -144,7 +151,7 @@ jobs:
 
       - name: Teardown Docker Compose
         if: always()
-        run: docker compose down -v
+        run: docker compose down
 
   build-and-package:
     name: Production Builds & Docker Packaging

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "meta": {
+    "environment": "test",
+    "application": "checkout"
+  },
+  "events": [
+    {
+      "timestamp": 0,
+      "unit": "relativeMs",
+      "phase": "baseline",
+      "kind": "request",
+      "status": 201,
+      "durationMs": 30,
+      "source": "workload",
+      "op": "place"
+    },
+    {
+      "timestamp": 10,
+      "unit": "relativeMs",
+      "phase": "baseline",
+      "kind": "span",
+      "attempt": 1,
+      "connection": "order-to-payment",
+      "op": "charge",
+      "durationMs": 5,
+      "status": 200
+    },
+    {
+      "timestamp": 5,
+      "unit": "relativeMs",
+      "phase": "baseline",
+      "kind": "span",
+      "attempt": 1,
+      "connection": "order-to-inventory",
+      "op": "reserve",
+      "durationMs": 5,
+      "status": 200
+    },
+    {
+      "timestamp": 1000,
+      "unit": "relativeMs",
+      "phase": "incident",
+      "kind": "span",
+      "attempt": 1,
+      "connection": "order-to-inventory",
+      "op": "reserve",
+      "durationMs": 87,
+      "status": 200
+    },
+    {
+      "timestamp": 1000,
+      "unit": "relativeMs",
+      "phase": "incident",
+      "kind": "request",
+      "status": 502,
+      "durationMs": 290,
+      "source": "workload",
+      "op": "place"
+    },
+    {
+      "timestamp": 1010,
+      "unit": "relativeMs",
+      "phase": "incident",
+      "kind": "span",
+      "attempt": 1,
+      "connection": "order-to-payment",
+      "op": "charge",
+      "durationMs": 260,
+      "error": "TIMEOUT"
+    },
+    {
+      "timestamp": 2500,
+      "unit": "relativeMs",
+      "phase": "recovery",
+      "kind": "request",
+      "status": 201,
+      "durationMs": 32,
+      "source": "workload",
+      "op": "place"
+    }
+  ]
+}

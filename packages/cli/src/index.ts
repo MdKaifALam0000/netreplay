@@ -13,7 +13,8 @@ import { handleScenariosCommand } from './commands/scenarios.js';
 import { handleCompareCommand } from './commands/compare.js';
 import { handleCiCommand } from './commands/ci.js';
 
-export const CLI_VERSION = '1.0.0';
+import { createRequire } from 'node:module';
+export const CLI_VERSION: string = createRequire(import.meta.url)('../package.json').version;
 
 export function printHelp(formatter: OutputFormatter): void {
   const b = (s: string) => formatter.bold(s);
@@ -28,6 +29,10 @@ ${b('USAGE:')}
 
 ${b('COMMANDS:')}
   ${c('doctor')}                               Run preflight environment & dependency diagnostics
+  ${c('incidents')} list|start|mark|stop|status|import FILE FORMAT|show|timeline|generate|study|replay|calibrate|minimize|promote|regress|cancel|export ID [OPTIONS.json]
+  ${c('discovery')} list|strategies|library|estimate FILE|create FILE|show|watch|start|pause|resume|cancel ID
+                 reproduce|minimize|promote ID FINGERPRINT (set NETREPLAY_DISCOVERY_TOKEN)
+  ${c('checkout')} [list|show ID|run SCENARIO|compare SCENARIO|minimize SCENARIO] [basic|resilient]
   ${c('engines')} [list|status]                 Inspect pluggable fault-injection backends
   ${c('profiles')} [list|get|create|delete]     Manage experiment profiles
   ${c('scenarios')} [list|get|validate|run]     Discover, validate, and execute predefined scenarios
@@ -154,7 +159,8 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<Ex
   }
 
   // 2. Help Output (Offline, zero backend required)
-  if (isHelp || remainingArgs.length === 0) {
+  const scenarioHelp = remainingArgs.length === 1 && remainingArgs[0] === 'scenarios' && !options.json;
+  if (isHelp || remainingArgs.length === 0 || scenarioHelp) {
     printHelp(formatter);
     return EXIT_CODES.SUCCESS;
   }
@@ -171,6 +177,89 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<Ex
 
   try {
     switch (command) {
+      case 'incidents': {
+        const { incident, describeIncident, regressionPassed } = await import('./commands/incidents.js');
+        const data = await incident(client, subArgs);
+        if (options.json) formatter.json(data);
+        else formatter.info(describeIncident(subArgs[0] ?? 'list', data));
+        if (data.study?.stop === 'cancelled') return EXIT_CODES.CANCELLED;
+        if (subArgs[0] === 'regress')
+          return regressionPassed(data.study) ? EXIT_CODES.SUCCESS : EXIT_CODES.EXECUTION_ERROR;
+        return data.study && data.status !== 'REPRODUCED' ? EXIT_CODES.EXECUTION_ERROR : EXIT_CODES.SUCCESS;
+      }
+      case 'discovery': {
+        const [action='list',id,fingerprint]=subArgs;
+        const token=process.env.NETREPLAY_DISCOVERY_TOKEN;
+        let result;
+        if(['list','strategies','library'].includes(action)){
+          result=await client.discovery(action==='library'?'/library/list':'');
+          if(action==='list')result=result.rows;
+        }else if(action==='estimate'||action==='create'){
+          const fs=await import('node:fs');
+          if(!id||!fs.existsSync(id)||!fs.statSync(id).isFile()||fs.statSync(id).size>16384){
+            formatter.error('Provide a JSON config file up to 16 KiB.');return EXIT_CODES.INVALID_ARGUMENTS;
+          }
+          let config;
+          try{config=JSON.parse(fs.readFileSync(id,'utf8'))}catch{formatter.error('Malformed JSON');return EXIT_CODES.INVALID_ARGUMENTS}
+          if(action==='create'&&!token){formatter.error('Set NETREPLAY_DISCOVERY_TOKEN to a private UUID.');return EXIT_CODES.INVALID_ARGUMENTS}
+          result=await client.discovery(action==='estimate'?'/estimate':'',action==='estimate'?config:{config,token});
+        }else{
+          if(!id||!/^[0-9a-f-]{36}$/.test(id)){formatter.error('Expected a session UUID');return EXIT_CODES.INVALID_ARGUMENTS}
+          if(action==='show'||action==='watch'){
+            const deadline=Date.now()+620000;
+            do{
+              result=await client.discovery('/'+id)
+              if(action==='show'||!['running','pausing','cancelling'].includes(result.state))break
+              if(Date.now()>deadline)return EXIT_CODES.TIMEOUT
+              if(!options.json)formatter.info(result.state+' '+result.executed+'/'+result.config.budget)
+              await new Promise(resolve=>setTimeout(resolve,1500))
+            }while(true)
+          }else{
+            if(!token||!['start','pause','resume','cancel','reproduce','minimize','promote'].includes(action)){
+              formatter.error('Check discovery action and NETREPLAY_DISCOVERY_TOKEN.');return EXIT_CODES.INVALID_ARGUMENTS
+            }
+            result=await client.discovery('/'+id+'/'+action,{token,fingerprint})
+          }
+        }
+        if(options.json)formatter.json(result);
+        else if(result.rows&&result.config)formatter.info(result.id+' '+result.state+'  experiments '+result.executed+'  confirmed '+result.confirmed+'  cleanup '+result.cleanup+'\n'+Object.keys(result.corpus).join('\n'));
+        else formatter.info(JSON.stringify(result,null,2));
+        return ['failed','interrupted'].includes(result.state)?EXIT_CODES.EXECUTION_ERROR:result.state==='cancelled'?EXIT_CODES.CANCELLED:EXIT_CODES.SUCCESS;
+      }
+      case 'checkout': {
+        const [action='list',name,mode='resilient']=subArgs;
+        const execute=['run','compare','minimize'].includes(action);
+        if ((!execute && action!=='show' && action!=='list') ||
+            (action!=='list' && !name) || !['basic','resilient'].includes(mode) ||
+            (action==='show' && !/^\d{13}-[0-9a-f-]{36}$/.test(name!)) ||
+            subArgs.length>(execute?3:action==='show'?2:1)) {
+          formatter.error('Use checkout list, show ID, or run|compare|minimize SCENARIO [basic|resilient]');
+          return EXIT_CODES.INVALID_ARGUMENTS;
+        }
+        let data;
+        if(execute){
+          const {id}=await client.checkout(undefined,{scenario:name,action,mode});
+          const deadline=Date.now()+105000;
+          do {
+            if(Date.now()>deadline){formatter.error('Deadline exceeded. Check checkout show '+id);return EXIT_CODES.TIMEOUT}
+            await new Promise(resolve=>setTimeout(resolve,800));
+            data=await client.checkout(id);
+          } while(data.status==='running');
+        }else data=await client.checkout(name);
+        if(options.json) formatter.json(data);
+        else if(data.catalog) {
+          formatter.info('Checkout network '+(data.healthy?'healthy':'unavailable'));
+          for(const [key,s] of Object.entries<any>(data.catalog)) formatter.info(key+'  '+s.name);
+          for(const link of data.connections) formatter.info(link.id+'  '+link.proxyId+'  '+link.active.join(','));
+        }else{
+          formatter.info(data.id+'  '+data.status);
+          for(const trial of data.trials) formatter.info(trial.spec.mode+'  confirmed '+(trial.metrics?.confirmed??'-')+
+            '  retries '+(trial.metrics?.retries??'-')+'  violations '+(trial.metrics?.violations??'-')+'  cleanup '+trial.cleanup);
+          if(action==='minimize')formatter.info('Reproducing subset '+JSON.stringify(data.minimum));
+        }
+        if(data.status==='cancelled')return EXIT_CODES.CANCELLED;
+        return data.healthy===false||['interrupted','failed'].includes(data.status)?EXIT_CODES.EXECUTION_ERROR:EXIT_CODES.SUCCESS;
+      }
       case 'doctor':
         return await handleDoctorCommand(subArgs, ctx);
 

@@ -1,0 +1,69 @@
+x-demo: &demo
+  build: ./services/demo-microservices
+  volumes: [checkout:/data]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 60
+  mem_limit: 160m
+  healthcheck:
+    test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+    interval: 5s
+    timeout: 3s
+    retries: 8
+services:
+  links:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    networks: [edge, coordinator, leaves]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 80
+  gateway:
+    <<: *demo
+    environment: { ROLE: gateway }
+    networks: [edge]
+  order:
+    <<: *demo
+    environment: { ROLE: order }
+    networks: [coordinator]
+  payment:
+    <<: *demo
+    environment: { ROLE: payment }
+    networks: [leaves]
+  inventory:
+    <<: *demo
+    environment: { ROLE: inventory }
+    networks: [leaves]
+  notification:
+    <<: *demo
+    environment: { ROLE: notification }
+    networks: [leaves]
+  api:
+    image: nrcheckout-api:local
+    environment:
+      NETREPLAY_CHECKOUT: "1"
+      CORS_ORIGINS: http://localhost:15173,http://127.0.0.1:15173,http://localhost:5173,http://127.0.0.1:5173
+    networks: [edge, coordinator, leaves]
+    ports: !override ["127.0.0.1:13100:3100"]
+    depends_on:
+      links: {condition: service_started}
+      gateway: {condition: service_healthy}
+      order: {condition: service_healthy}
+      payment: {condition: service_healthy}
+      inventory: {condition: service_healthy}
+      notification: {condition: service_healthy}
+  web:
+    image: nrcheckout-web:local
+    ports: !override ["127.0.0.1:15173:5173"]
+  test-target:
+    image: nrcheckout-target:local
+    ports: !reset []
+  toxiproxy:
+    ports: !reset []
+volumes:
+  checkout:
+  api-data:
+    name: nrcheckout-api-data
+networks:
+  netreplay-network:
+    name: nrcheckout-core
+  edge: {internal: true}
+  coordinator: {internal: true}
+  leaves: {internal: true}

@@ -1,0 +1,54 @@
+name: Release validation
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, master]
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/api/package-lock.json
+            apps/web/package-lock.json
+      - name: Validate builds, tests, Docker and installed CLI
+        if: runner.os == 'Linux'
+        run: npm run release:check
+      - name: Validate portable builds, tests and installed CLI
+        if: runner.os != 'Linux'
+        run: npm run release:check -- --portable
+      - name: Verify private checkout stack
+        if: runner.os == 'Linux'
+        run: |
+          npm run demo:up
+          npm run verify:distributed
+      - name: Stop private checkout stack and retain data
+        if: always() && runner.os == 'Linux'
+        run: npm run demo:down
+      - name: Upload validation output
+        uses: actions/upload-artifact@v4
+        with:
+          name: netreplay-validation-${{ matrix.os }}
+          path: |
+            release/netreplay-*.tgz
+            release/netreplay-*-dependencies.json
+            release/netreplay-*-notes.md
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

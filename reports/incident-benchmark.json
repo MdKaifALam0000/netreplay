@@ -1,0 +1,1036 @@
+[
+  {
+    "scenario": "payment-delay",
+    "mode": "static",
+    "id": "a6249c89-8809-4f3b-9b70-938434db9fc6",
+    "events": 38,
+    "baseline": {
+      "samples": 1,
+      "median": 315,
+      "p95": 315,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568837698,
+        1797568838013
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 446,
+      "p95": 446,
+      "failureRate": 1,
+      "timeoutRate": 0.3333333333333333,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "TIMEOUT"
+      ],
+      "dependencies": [
+        "order-to-payment"
+      ],
+      "invariants": [
+        "release",
+        "unmatched-charge"
+      ],
+      "fingerprint": [
+        "order-to-payment/charge/TIMEOUT",
+        "release",
+        "unmatched-charge"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 3
+        },
+        {
+          "name": "order-to-payment/charge/TIMEOUT/",
+          "at": 111
+        },
+        {
+          "name": "order//release/",
+          "at": 446
+        },
+        {
+          "name": "order//unmatched-charge/",
+          "at": 446
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "latency",
+      "latency",
+      "timeout"
+    ],
+    "status": "REPRODUCED",
+    "ms": 2357,
+    "best": 1,
+    "confirmed": 0,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1071,
+        "result": "match",
+        "score": 0.9735018344883816,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1210,
+        "result": "match",
+        "score": 0.9987851791860701,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      }
+    ]
+  },
+  {
+    "scenario": "payment-delay",
+    "mode": "temporal",
+    "id": "5221fff8-f3a0-4dbe-81f3-dc6d1c6dbf1f",
+    "events": 38,
+    "baseline": {
+      "samples": 1,
+      "median": 315,
+      "p95": 315,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568837698,
+        1797568838013
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 446,
+      "p95": 446,
+      "failureRate": 1,
+      "timeoutRate": 0.3333333333333333,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "TIMEOUT"
+      ],
+      "dependencies": [
+        "order-to-payment"
+      ],
+      "invariants": [
+        "release",
+        "unmatched-charge"
+      ],
+      "fingerprint": [
+        "order-to-payment/charge/TIMEOUT",
+        "release",
+        "unmatched-charge"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 3
+        },
+        {
+          "name": "order-to-payment/charge/TIMEOUT/",
+          "at": 111
+        },
+        {
+          "name": "order//release/",
+          "at": 446
+        },
+        {
+          "name": "order//unmatched-charge/",
+          "at": 446
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "latency",
+      "latency",
+      "timeout"
+    ],
+    "status": "REPRODUCED",
+    "ms": 9342,
+    "best": 0,
+    "confirmed": 0,
+    "minimum": 5,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1703,
+        "result": "match",
+        "score": 0.9921966445571596,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          26,
+          28,
+          19
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1450,
+        "result": "passing",
+        "score": 0.4001902432395706,
+        "coverage": 1,
+        "fingerprint": false,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-payment",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 192
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          6,
+          6,
+          9
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1354,
+        "result": "match",
+        "score": 0.9800244598450877,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-payment",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 272
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          8,
+          8,
+          7
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1136,
+        "result": "match",
+        "score": 0.9694251936404402,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-payment",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 400
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          8,
+          9,
+          7
+        ]
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1278,
+        "result": "match",
+        "score": 0.9702405218100285,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          17,
+          18,
+          10
+        ]
+      },
+      {
+        "purpose": "minimization",
+        "ms": 1116,
+        "result": "match",
+        "score": 0.9755401549123522,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          11,
+          12,
+          7
+        ]
+      },
+      {
+        "purpose": "minimum confirmation",
+        "ms": 1000,
+        "result": "match",
+        "score": 0.9714635140644109,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          8,
+          8,
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "scenario": "inventory",
+    "mode": "static",
+    "id": "95b80fb5-6817-498a-80c3-5f53cc9501ed",
+    "events": 37,
+    "baseline": {
+      "samples": 1,
+      "median": 202,
+      "p95": 202,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568914716,
+        1797568914918
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 64,
+      "p95": 64,
+      "failureRate": 1,
+      "timeoutRate": 0,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "CONNECTION"
+      ],
+      "dependencies": [
+        "order-to-inventory"
+      ],
+      "invariants": [],
+      "fingerprint": [
+        "order-to-inventory/reserve/CONNECTION"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 3
+        },
+        {
+          "name": "order-to-inventory/reserve/CONNECTION/",
+          "at": 19
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "reset"
+    ],
+    "status": "REPRODUCED",
+    "ms": 2966,
+    "best": 1,
+    "confirmed": 0,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1322,
+        "result": "match",
+        "score": 0.8854440357330531,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1488,
+        "result": "match",
+        "score": 0.9037433155080214,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      }
+    ]
+  },
+  {
+    "scenario": "inventory",
+    "mode": "temporal",
+    "id": "47719d6a-c0a0-44c4-80a4-39b663b76a76",
+    "events": 37,
+    "baseline": {
+      "samples": 1,
+      "median": 202,
+      "p95": 202,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568914716,
+        1797568914918
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 64,
+      "p95": 64,
+      "failureRate": 1,
+      "timeoutRate": 0,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "CONNECTION"
+      ],
+      "dependencies": [
+        "order-to-inventory"
+      ],
+      "invariants": [],
+      "fingerprint": [
+        "order-to-inventory/reserve/CONNECTION"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 3
+        },
+        {
+          "name": "order-to-inventory/reserve/CONNECTION/",
+          "at": 19
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "reset"
+    ],
+    "status": "REPRODUCED",
+    "ms": 5216,
+    "best": 0,
+    "confirmed": 0,
+    "minimum": 2,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1286,
+        "result": "match",
+        "score": 0.9618406285072951,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          11,
+          11,
+          7
+        ]
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1213,
+        "result": "match",
+        "score": 0.9311562224183583,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          18,
+          18,
+          10
+        ]
+      },
+      {
+        "purpose": "minimization",
+        "ms": 1211,
+        "result": "match",
+        "score": 0.9151515151515152,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          10,
+          11,
+          8
+        ]
+      },
+      {
+        "purpose": "minimum confirmation",
+        "ms": 1283,
+        "result": "match",
+        "score": 0.9202551834130781,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "reset",
+            "stream": "upstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          9,
+          9,
+          8
+        ]
+      }
+    ]
+  },
+  {
+    "scenario": "compound",
+    "mode": "static",
+    "id": "c101bb8d-4c42-41ea-9636-60e230f3fb39",
+    "events": 38,
+    "baseline": {
+      "samples": 1,
+      "median": 290,
+      "p95": 290,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568987988,
+        1797568988278
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 486,
+      "p95": 486,
+      "failureRate": 1,
+      "timeoutRate": 0.3333333333333333,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "TIMEOUT"
+      ],
+      "dependencies": [
+        "order-to-payment"
+      ],
+      "invariants": [
+        "release",
+        "unmatched-charge"
+      ],
+      "fingerprint": [
+        "order-to-payment/charge/TIMEOUT",
+        "release",
+        "unmatched-charge"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 8
+        },
+        {
+          "name": "order-to-payment/charge/TIMEOUT/",
+          "at": 171
+        },
+        {
+          "name": "order//release/",
+          "at": 486
+        },
+        {
+          "name": "order//unmatched-charge/",
+          "at": 486
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "latency",
+      "latency",
+      "timeout",
+      "latency"
+    ],
+    "status": "REPRODUCED",
+    "ms": 2722,
+    "best": 0,
+    "confirmed": 0,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1385,
+        "result": "match",
+        "score": 0.9897616946160636,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 38,
+            "connection": "order-to-inventory",
+            "stream": "downstream"
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1261,
+        "result": "match",
+        "score": 0.9745604190048635,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 38,
+            "connection": "order-to-inventory",
+            "stream": "downstream"
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": []
+      }
+    ]
+  },
+  {
+    "scenario": "compound",
+    "mode": "temporal",
+    "id": "9e2e02de-ee0d-439c-9583-f0c9a39ade9e",
+    "events": 38,
+    "baseline": {
+      "samples": 1,
+      "median": 290,
+      "p95": 290,
+      "failureRate": 0,
+      "timeoutRate": 0,
+      "retries": 0,
+      "window": [
+        1797568987988,
+        1797568988278
+      ],
+      "limited": false
+    },
+    "observed": {
+      "samples": 1,
+      "median": 486,
+      "p95": 486,
+      "failureRate": 1,
+      "timeoutRate": 0.3333333333333333,
+      "retries": 0,
+      "errors": [
+        "HTTP",
+        "TIMEOUT"
+      ],
+      "dependencies": [
+        "order-to-payment"
+      ],
+      "invariants": [
+        "release",
+        "unmatched-charge"
+      ],
+      "fingerprint": [
+        "order-to-payment/charge/TIMEOUT",
+        "release",
+        "unmatched-charge"
+      ],
+      "sequence": [
+        {
+          "name": "workload/place/502/",
+          "at": 0
+        },
+        {
+          "name": "gateway-to-order/checkout/HTTP/",
+          "at": 8
+        },
+        {
+          "name": "order-to-payment/charge/TIMEOUT/",
+          "at": 171
+        },
+        {
+          "name": "order//release/",
+          "at": 486
+        },
+        {
+          "name": "order//unmatched-charge/",
+          "at": 486
+        }
+      ],
+      "recovery": 0
+    },
+    "hypotheses": [
+      "latency",
+      "latency",
+      "timeout",
+      "latency"
+    ],
+    "status": "REPRODUCED",
+    "ms": 11292,
+    "best": 0,
+    "confirmed": 0,
+    "minimum": 6,
+    "trials": [
+      {
+        "purpose": "initial",
+        "ms": 1837,
+        "result": "match",
+        "score": 0.9868147120055517,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 38,
+            "connection": "order-to-inventory",
+            "stream": "downstream"
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          10,
+          27,
+          27,
+          8,
+          31
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1614,
+        "result": "passing",
+        "score": 0.4078992168879809,
+        "coverage": 1,
+        "fingerprint": false,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 23
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          21,
+          38,
+          39,
+          8,
+          9
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1268,
+        "result": "match",
+        "score": 0.976805087916199,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 32
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          12,
+          17,
+          18,
+          9,
+          9
+        ]
+      },
+      {
+        "purpose": "calibration",
+        "ms": 1223,
+        "result": "match",
+        "score": 0.9760568649457538,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "connection": "order-to-inventory",
+            "type": "latency",
+            "stream": "downstream",
+            "ms": 48
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          19,
+          11,
+          11,
+          37,
+          13
+        ]
+      },
+      {
+        "purpose": "confirmation",
+        "ms": 1263,
+        "result": "match",
+        "score": 0.9715675271230828,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 38,
+            "connection": "order-to-inventory",
+            "stream": "downstream"
+          },
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          11,
+          20,
+          21,
+          10,
+          19
+        ]
+      },
+      {
+        "purpose": "minimization",
+        "ms": 1091,
+        "result": "passing",
+        "score": 0.3284698840254396,
+        "coverage": 1,
+        "fingerprint": false,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 38,
+            "connection": "order-to-inventory",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          9,
+          10,
+          7
+        ]
+      },
+      {
+        "purpose": "minimization",
+        "ms": 1408,
+        "result": "match",
+        "score": 0.9633370744481856,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          10,
+          11,
+          8
+        ]
+      },
+      {
+        "purpose": "minimum confirmation",
+        "ms": 1243,
+        "result": "match",
+        "score": 0.9558548447437336,
+        "coverage": 1,
+        "fingerprint": true,
+        "cleanup": true,
+        "faults": [
+          {
+            "type": "latency",
+            "ms": 320,
+            "connection": "order-to-payment",
+            "stream": "downstream"
+          }
+        ],
+        "requestsReserved": 3,
+        "driftMs": [
+          9,
+          10,
+          10
+        ]
+      }
+    ]
+  }
+]

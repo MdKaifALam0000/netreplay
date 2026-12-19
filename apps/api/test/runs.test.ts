@@ -143,6 +143,10 @@ describe('Run Orchestration & Lifecycle Suite', () => {
 
     const eventTypes = events.map((e: any) => e.eventType);
     expect(eventTypes).toContain('state_change');
+    expect(events).toContainEqual(expect.objectContaining({
+      eventType: 'state_change',
+      details: expect.objectContaining({ to: 'completed' }),
+    }));
   });
 
   it('GET /api/v1/runs/:id/requests retrieves request measurements', async () => {

@@ -39,7 +39,7 @@ export class ApiClientError extends Error {
   }
 }
 
-const getBaseUrl = (): string => {
+export const getBaseUrl = (): string => {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
     return envUrl.replace(/\/+$/, '');
@@ -47,12 +47,14 @@ const getBaseUrl = (): string => {
   return 'http://127.0.0.1:3100';
 };
 
-async function request<T>(
+import { checkoutApiBase } from '../checkoutPath';
+
+export async function request<T>(
   path: string,
   options: RequestInit = {},
   timeoutMs = 15000
 ): Promise<T> {
-  const baseUrl = getBaseUrl();
+  const baseUrl = checkoutApiBase(path, window.location.origin, getBaseUrl());
   const url = `${baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
 
   const controller = new AbortController();
@@ -362,5 +364,3 @@ export const apiClient = {
     return await res.text();
   },
 };
-
-

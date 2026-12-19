@@ -11,6 +11,7 @@ export interface HealthResponse {
 }
 
 export interface V1HealthResponse {
+  uptimeSeconds: number;
   status: 'ok' | 'unhealthy';
   database: 'connected' | 'disconnected';
   timestamp: string;

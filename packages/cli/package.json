@@ -1,7 +1,7 @@
 {
   "name": "@netreplay/cli",
   "version": "1.0.0",
-  "description": "Production-grade command-line interface for NetReplay",
+  "description": "Run and inspect NetReplay network experiments from the command line",
   "type": "module",
   "bin": {
     "netreplay": "./bin/netreplay.js"
@@ -9,12 +9,26 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "build": "node ../../apps/api/node_modules/typescript/bin/tsc",
+    "typecheck": "npm run build -- --noEmit",
+    "test": "npm --prefix ../.. run test:cli",
+    "prepack": "npm run build"
   },
   "engines": {
     "node": ">=20.0.0"
   },
-  "private": true
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MdKaifALam0000/netreplay.git",
+    "directory": "packages/cli"
+  },
+  "files": [
+    "bin/netreplay.js",
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "README.md",
+    "LICENSE"
+  ]
 }

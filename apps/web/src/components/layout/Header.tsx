@@ -70,7 +70,7 @@ export const Header: React.FC<HeaderProps> = ({ onMenuToggle }) => {
             title={health?.status === 'ok' ? 'Fastify API + SQLite operational' : 'API unreachable'}
           >
             <Activity className="w-3.5 h-3.5" />
-            <span>API :3100</span>
+            <span>API</span>
             <span className={clsx('w-1.5 h-1.5 rounded-full', health?.status === 'ok' ? 'bg-emerald-400' : 'bg-rose-400')} />
           </div>
         </div>

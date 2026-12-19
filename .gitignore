@@ -32,3 +32,10 @@ desktop.ini
 .idea/
 *.sublime-project
 *.sublime-workspace
+
+.env.*
+!.env.example
+release/
+*.tgz
+*.db-shm
+*.db-wal

@@ -212,7 +212,7 @@ describe('Fault-Engine Architecture & Registry Suite', () => {
       expect(typeof health.healthy).toBe('boolean');
       if (health.healthy) {
         expect(health.version).toBeDefined();
-        expect(health.details?.trafficUrl).toContain('8666');
+        expect(health.details?.trafficUrl).toBe(process.env.TEST_TARGET_PROXY_URL || 'http://127.0.0.1:8666');
       }
     });
   });

@@ -1,0 +1,704 @@
+{
+  "id": "fc7ca0e8-c86b-42d8-aacc-62962f1c1578",
+  "config": {
+    "name": "Payment acknowledgement",
+    "strategy": "exhaustive",
+    "seed": 19,
+    "connections": [
+      "order-to-payment"
+    ],
+    "types": [
+      "timeout"
+    ],
+    "values": [
+      600,
+      700
+    ],
+    "concurrency": [
+      1
+    ],
+    "count": 1,
+    "mode": "basic",
+    "recovery": false,
+    "predicates": [
+      "invariant"
+    ],
+    "logic": "any",
+    "threshold": 0,
+    "slowMs": 500,
+    "retryFactor": 1,
+    "maxFaults": 1,
+    "budget": 10,
+    "maxRequests": 60,
+    "seconds": 120,
+    "trialSeconds": 15,
+    "maxCandidates": 30,
+    "confirmations": 2,
+    "requiredRate": 1,
+    "minimize": 4,
+    "exhaustiveLimit": 128,
+    "failureWeight": 4,
+    "highRate": 0.5
+  },
+  "created": 1797247877285,
+  "version": "checkout-v1/lcg-v1/sha256-v1",
+  "state": "completed",
+  "elapsed": 3573,
+  "reserved": 7,
+  "cleanup": true,
+  "history": [
+    {
+      "index": 0,
+      "score": 5.434,
+      "concurrency": 1,
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 600
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "score": 4.668,
+      "concurrency": 1,
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 700
+        }
+      ]
+    }
+  ],
+  "queue": [],
+  "rows": [
+    {
+      "phase": "baseline",
+      "concurrency": 1,
+      "faults": [],
+      "id": "1797247877335-6442ba3d-d061-4d19-b47e-b125d44c599a",
+      "hash": "95c494c5373a36f64d5848bbabff10afcc4dbc851faac2bc7de38c3a81a36561",
+      "at": 1797247877335,
+      "outcome": "pass",
+      "cleanup": true,
+      "elapsed": 524,
+      "metrics": {
+        "requests": 1,
+        "successes": 1,
+        "failed": 0,
+        "statuses": {
+          "201": 1
+        },
+        "meanMs": 376,
+        "medianMs": 376,
+        "p95Ms": 376,
+        "p99Ms": 376,
+        "throughput": 2.6595744680851063,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 0,
+        "created": 1,
+        "confirmed": 1,
+        "orderSuccess": 1,
+        "failedOrders": 0,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 0,
+        "failedCompensations": 0,
+        "violations": 0,
+        "initialAttempts": 3,
+        "retryFactor": 1,
+        "downstream": 3,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 3,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": 1
+      },
+      "violations": [],
+      "triggers": []
+    },
+    {
+      "concurrency": 1,
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 600
+        }
+      ],
+      "index": 0,
+      "phase": "explore",
+      "id": "1797247877885-663e3852-e305-416e-9a9c-b4695fe8be76",
+      "hash": "2a1da2b250b4d879c7f11d94d1c9c69a4e2a5bb7b0facca7314e13de12617a2d",
+      "at": 1797247877886,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 1019,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 217,
+        "medianMs": 217,
+        "p95Ms": 217,
+        "p99Ms": 217,
+        "throughput": 4.608294930875576,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "score": 5.434
+    },
+    {
+      "phase": "confirm",
+      "target": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 600
+        }
+      ],
+      "concurrency": 1,
+      "id": "1797247878385-363b82c7-9c7d-4aff-80e7-4f657f99c1a5",
+      "hash": "2a1da2b250b4d879c7f11d94d1c9c69a4e2a5bb7b0facca7314e13de12617a2d",
+      "at": 1797247878386,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 1383,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 169,
+        "medianMs": 169,
+        "p95Ms": 169,
+        "p99Ms": 169,
+        "throughput": 5.9171597633136095,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2"
+    },
+    {
+      "phase": "confirm",
+      "target": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 600
+        }
+      ],
+      "concurrency": 1,
+      "id": "1797247878743-3f77cb5c-8787-4562-9167-76510a5541ff",
+      "hash": "2a1da2b250b4d879c7f11d94d1c9c69a4e2a5bb7b0facca7314e13de12617a2d",
+      "at": 1797247878744,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 1768,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 178,
+        "medianMs": 178,
+        "p95Ms": 178,
+        "p99Ms": 178,
+        "throughput": 5.58659217877095,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2"
+    },
+    {
+      "phase": "reduce",
+      "target": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 300
+        }
+      ],
+      "concurrency": 1,
+      "id": "1797247879149-f2229155-ee90-4a40-ab71-54962c4eea00",
+      "hash": "b19cd397450ff371ec98bd3a0a1d9d93b29c6099f95468c6cf61fe0ce1556c44",
+      "at": 1797247879150,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 2174,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 170,
+        "medianMs": 170,
+        "p95Ms": 170,
+        "p99Ms": 170,
+        "throughput": 5.882352941176471,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2"
+    },
+    {
+      "phase": "reduce",
+      "target": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 300
+        }
+      ],
+      "concurrency": 1,
+      "id": "1797247879566-995e1f08-75fd-4ea3-8c8e-1b5fa395c944",
+      "hash": "b19cd397450ff371ec98bd3a0a1d9d93b29c6099f95468c6cf61fe0ce1556c44",
+      "at": 1797247879567,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 2877,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 416,
+        "medianMs": 416,
+        "p95Ms": 416,
+        "p99Ms": 416,
+        "throughput": 2.4038461538461537,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2"
+    },
+    {
+      "concurrency": 1,
+      "faults": [
+        {
+          "connection": "order-to-payment",
+          "type": "timeout",
+          "stream": "downstream",
+          "ms": 700
+        }
+      ],
+      "index": 1,
+      "phase": "explore",
+      "id": "1797247880270-2a9f084b-35bb-43f7-8f9b-a483f71e5a42",
+      "hash": "11eb33554bab35ec39aee86633f251ac34f264860ac87818f9e872451512ac71",
+      "at": 1797247880271,
+      "outcome": "failure",
+      "cleanup": true,
+      "elapsed": 3514,
+      "metrics": {
+        "requests": 1,
+        "successes": 0,
+        "failed": 1,
+        "statuses": {
+          "502": 1
+        },
+        "meanMs": 334,
+        "medianMs": 334,
+        "p95Ms": 334,
+        "p99Ms": 334,
+        "throughput": 2.9940119760479043,
+        "timeouts": 0,
+        "timeoutRate": 0,
+        "connections": 1,
+        "created": 1,
+        "confirmed": 0,
+        "orderSuccess": 0,
+        "failedOrders": 1,
+        "cancelled": 0,
+        "unresolved": 0,
+        "absent": 0,
+        "paymentAttempts": 1,
+        "charges": 1,
+        "duplicates": 0,
+        "reservations": 1,
+        "releases": 0,
+        "retained": 1,
+        "failedCompensations": 0,
+        "violations": 2,
+        "initialAttempts": 2,
+        "retryFactor": 1,
+        "downstream": 2,
+        "retries": 0,
+        "retryDelayMs": 0,
+        "successfulRetries": 0,
+        "failedRetries": 0,
+        "amplification": 2,
+        "rejections": 0,
+        "probes": 0,
+        "notificationRate": null
+      },
+      "violations": [
+        "release",
+        "unmatched-charge"
+      ],
+      "triggers": [
+        "invariant"
+      ],
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "score": 4.668
+    }
+  ],
+  "corpus": {
+    "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2": {
+      "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+      "title": "invariant",
+      "severity": "critical",
+      "reason": "Transaction invariant violated",
+      "first": 1019,
+      "latest": 3514,
+      "original": {
+        "concurrency": 1,
+        "faults": [
+          {
+            "connection": "order-to-payment",
+            "type": "timeout",
+            "stream": "downstream",
+            "ms": 600
+          }
+        ],
+        "index": 0,
+        "phase": "explore",
+        "id": "1797247877885-663e3852-e305-416e-9a9c-b4695fe8be76",
+        "hash": "2a1da2b250b4d879c7f11d94d1c9c69a4e2a5bb7b0facca7314e13de12617a2d",
+        "at": 1797247877886,
+        "outcome": "failure",
+        "cleanup": true,
+        "elapsed": 1019,
+        "metrics": {
+          "requests": 1,
+          "successes": 0,
+          "failed": 1,
+          "statuses": {
+            "502": 1
+          },
+          "meanMs": 217,
+          "medianMs": 217,
+          "p95Ms": 217,
+          "p99Ms": 217,
+          "throughput": 4.608294930875576,
+          "timeouts": 0,
+          "timeoutRate": 0,
+          "connections": 1,
+          "created": 1,
+          "confirmed": 0,
+          "orderSuccess": 0,
+          "failedOrders": 1,
+          "cancelled": 0,
+          "unresolved": 0,
+          "absent": 0,
+          "paymentAttempts": 1,
+          "charges": 1,
+          "duplicates": 0,
+          "reservations": 1,
+          "releases": 0,
+          "retained": 1,
+          "failedCompensations": 0,
+          "violations": 2,
+          "initialAttempts": 2,
+          "retryFactor": 1,
+          "downstream": 2,
+          "retries": 0,
+          "retryDelayMs": 0,
+          "successfulRetries": 0,
+          "failedRetries": 0,
+          "amplification": 2,
+          "rejections": 0,
+          "probes": 0,
+          "notificationRate": null
+        },
+        "violations": [
+          "release",
+          "unmatched-charge"
+        ],
+        "triggers": [
+          "invariant"
+        ],
+        "fingerprint": "afc87f28e87c084d9128115aac638aa689e69c7f50f24a393ba6860cde086cb2",
+        "score": 5.434
+      },
+      "occurrences": [
+        "1797247877885-663e3852-e305-416e-9a9c-b4695fe8be76",
+        "1797247878385-363b82c7-9c7d-4aff-80e7-4f657f99c1a5",
+        "1797247878743-3f77cb5c-8787-4562-9167-76510a5541ff",
+        "1797247879149-f2229155-ee90-4a40-ab71-54962c4eea00",
+        "1797247879566-995e1f08-75fd-4ea3-8c8e-1b5fa395c944",
+        "1797247880270-2a9f084b-35bb-43f7-8f9b-a483f71e5a42"
+      ],
+      "verification": {
+        "same": 2,
+        "pass": 0,
+        "other": 0,
+        "inconclusive": 0,
+        "rate": 1,
+        "status": "confirmed",
+        "eligible": true
+      },
+      "state": "open",
+      "best": {
+        "faults": [
+          {
+            "connection": "order-to-payment",
+            "type": "timeout",
+            "stream": "downstream",
+            "ms": 300
+          }
+        ],
+        "concurrency": 1
+      }
+    }
+  },
+  "started": 1797247877334,
+  "engine": "2.12.0",
+  "ended": 1797247880907,
+  "coverage": {
+    "size": 2,
+    "completed": 2,
+    "fraction": 1,
+    "pairs": 2,
+    "totalPairs": 2,
+    "missingPairs": [],
+    "connections": [
+      "order-to-payment"
+    ],
+    "types": [
+      "timeout"
+    ],
+    "values": [
+      600,
+      700
+    ],
+    "workers": [
+      1
+    ]
+  },
+  "intervals": [],
+  "executed": 7,
+  "remaining": 3,
+  "generated": 2,
+  "unique": 1,
+  "confirmed": 1,
+  "intermittent": 0,
+  "duplicates": 5,
+  "reductions": 2,
+  "minimized": 1,
+  "firstFailureMs": 1019,
+  "firstConfirmedMs": 1768,
+  "infrastructure": 0,
+  "cleanupFailures": 0,
+  "triggered": [
+    "invariant"
+  ],
+  "requests": 7,
+  "limitations": "Synthetic checkout. Fingerprints group symptoms. Repeated observations are not guarantees.",
+  "reproduce": "Use the original or promoted checkout specification on the same lab version."
+}

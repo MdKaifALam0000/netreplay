@@ -3,7 +3,7 @@
 # ==============================================================================
 
 # Stage 1: Build & Compile TypeScript
-FROM node:22-alpine AS builder
+FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS builder
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: Minimal Production Runtime
 # ------------------------------------------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS runner
 
 WORKDIR /app
 
@@ -54,16 +54,17 @@ COPY --from=builder /app/apps/api/dist ./apps/api/dist
 
 # Create persistent database directory and grant ownership to non-root node user
 RUN mkdir -p /app/apps/api/data && \
-    chown -R node:node /app
+    chown node:node /app/apps/api/data
 
 # Switch to unprivileged non-root user
 USER node
 
 WORKDIR /app/apps/api
 
+COPY apps/api/wait-proxy.mjs ./
 EXPOSE 3100
 
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 --start-period=5s \
   CMD node -e "fetch('http://127.0.0.1:3100/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["sh", "-c", "node wait-proxy.mjs && ./node_modules/.bin/prisma migrate deploy && exec node dist/server.js"]

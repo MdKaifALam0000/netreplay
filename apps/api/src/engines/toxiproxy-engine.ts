@@ -34,7 +34,7 @@ export interface ToxiproxyEngineOptions {
 }
 
 export class ToxiproxyFaultEngine implements FaultEngine {
-  private adapter: any;
+  protected adapter: any;
   private readonly owned = new Set<string>();
   public readonly controlUrl: string;
   public readonly proxyName: string;
@@ -204,6 +204,10 @@ export class ToxiproxyFaultEngine implements FaultEngine {
     }
   }
 
+  protected allocateName(): string {
+    return 'nr-' + randomUUID();
+  }
+
   public async applyFault(fault: NormalizedFault): Promise<ApplyFaultResult> {
     const validation = this.validateFault(fault);
     if (!validation.valid) {
@@ -212,7 +216,7 @@ export class ToxiproxyFaultEngine implements FaultEngine {
 
     try {
       await this.ensureProxyReady();
-      const name = 'nr-' + randomUUID();
+      const name = this.allocateName();
       // Register before dispatch so an ambiguous network failure can still be cleaned.
       this.owned.add(name);
       const applied = await this.adapter.applyFault(this.proxyName, { ...fault, name });

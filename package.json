@@ -1,10 +1,22 @@
 {
   "name": "netreplay",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "NetReplay - Open-source network failure reproduction platform",
   "type": "module",
   "private": true,
   "scripts": {
+    "test:incidents": "npm --prefix apps/api test -- incident",
+    "verify:incident-replay": "node scripts/incident-replay.mjs",
+    "benchmark:incident-replay": "node scripts/incident-replay.mjs benchmark",
+    "verify:discovery": "npm run demo:up && node scripts/discovery.mjs",
+    "benchmark:discovery": "node scripts/discovery.mjs benchmark",
+    "test:discovery": "npm --prefix apps/api test -- discovery",
+    "demo:up": "docker compose -p nrcheckout -f docker-compose.yml -f compose.checkout.yml up -d --build --wait",
+    "demo:down": "docker compose -p nrcheckout -f docker-compose.yml -f compose.checkout.yml down",
+    "demo:health": "node scripts/verify-distributed.mjs health",
+    "test:distributed": "node --test services/demo-microservices/domain.test.mjs && node scripts/verify-distributed.mjs",
+    "benchmark:distributed": "node scripts/verify-distributed.mjs benchmark",
+    "verify:distributed": "npm run test:distributed && npm run test:unit",
     "up": "docker compose up -d --build",
     "down": "docker compose down",
     "logs": "docker compose logs -f",
@@ -15,7 +27,7 @@
     "test:smoke:setup": "docker compose up -d --build && node scripts/smoke-test.mjs",
     "test:api": "npm --prefix apps/api test",
     "test:web": "npm --prefix apps/web test",
-    "test:cli": "node apps/api/node_modules/vitest/vitest.mjs run packages/cli/test --fileParallelism false",
+    "test:cli": "node apps/api/node_modules/vitest/vitest.mjs run packages/cli/test packages/cli/integration --fileParallelism false",
     "test:e2e": "node scripts/verify-api-e2e.mjs",
     "cli": "node packages/cli/bin/netreplay.js",
     "build:cli": "node apps/api/node_modules/typescript/bin/tsc --project packages/cli/tsconfig.json",
@@ -31,9 +43,19 @@
     "target:start": "npm --prefix services/test-target start",
     "clean:faults": "node scripts/reset-faults.mjs",
     "check:setup": "node scripts/check-setup.mjs",
-    "benchmark": "node scripts/run-benchmarks.mjs"
+    "benchmark": "node scripts/run-benchmarks.mjs",
+    "setup": "node scripts/setup.mjs",
+    "build": "npm run build:api && npm run build:web && npm run build:cli",
+    "start": "npm --prefix apps/api start",
+    "typecheck": "npm run typecheck:api && npm run typecheck:web && npm run typecheck:cli",
+    "doctor": "npm run cli -- doctor",
+    "lint": "node scripts/lint.mjs",
+    "release:check": "node scripts/release-check.mjs",
+    "release:pack": "node scripts/pack.mjs",
+    "test:cli:portable": "node apps/api/node_modules/vitest/vitest.mjs run packages/cli/test --fileParallelism false"
   },
   "engines": {
     "node": ">=20.0.0"
-  }
+  },
+  "license": "MIT"
 }

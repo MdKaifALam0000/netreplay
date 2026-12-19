@@ -1,0 +1,5 @@
+{
+  "latencyMs": 500,
+  "jitterMs": 0,
+  "requestCount": 10
+}

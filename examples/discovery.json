@@ -1,0 +1,22 @@
+{
+  "name": "Payment acknowledgement",
+  "connections": [
+    "order-to-payment"
+  ],
+  "types": [
+    "timeout"
+  ],
+  "values": [
+    600,
+    700
+  ],
+  "strategy": "exhaustive",
+  "mode": "basic",
+  "predicates": [
+    "invariant"
+  ],
+  "budget": 10,
+  "confirmations": 2,
+  "minimize": 4,
+  "seed": 19
+}

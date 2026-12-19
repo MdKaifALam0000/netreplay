@@ -38,6 +38,23 @@ export class MinimizerEngine {
     this.evaluator = options?.evaluator || defaultEvaluator;
   }
 
+  // Enumerate a bounded subset lattice, smallest cardinality first.
+  public connectionSubsets<T>(faults:T[]) {
+    if(faults.length>4)throw Error('Too many dependencies')
+    return Array.from({length: 2 ** faults.length - 1}, (_, mask) =>
+      faults.filter((_, i) => mask & (1 << i))).sort((a,b) => a.length - b.length);
+  }
+
+  public async minimizeConnections<T>(faults: T[], evaluate: (candidate: T[]) => Promise<boolean>) {
+    if (faults.length > 4) throw new Error('Too many dependencies');
+    if (!await evaluate(faults)) return null;
+    const candidates = this.connectionSubsets(faults);
+    for (const candidate of candidates.slice(0, 8)) {
+      if (await evaluate(candidate)) return candidate;
+    }
+    return faults;
+  }
+
   public isBusy(): boolean {
     return this.activeMinimizationId !== null;
   }

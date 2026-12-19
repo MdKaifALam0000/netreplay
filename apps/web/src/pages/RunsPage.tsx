@@ -1,3 +1,4 @@
+import { getBaseUrl } from '../api/client';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -53,7 +54,7 @@ export const RunsPage: React.FC = () => {
 
   const handleDownloadReport = async (runId: string, format: 'json' | 'markdown') => {
     try {
-      const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3100';
+      const baseUrl = getBaseUrl();
       const res = await fetch(`${baseUrl}/api/v1/runs/${runId}/report?format=${format}`);
       if (!res.ok) throw new Error(`Report export failed with status ${res.status}`);
 

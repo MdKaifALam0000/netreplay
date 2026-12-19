@@ -1,3 +1,4 @@
+import { checkoutPath } from '../checkoutPath';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -11,7 +12,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import {
-  useHealth,
+  useV1Health,
   useToxiproxyEngine,
   useEngines,
   useProfiles,
@@ -26,7 +27,7 @@ import { useToast } from '../components/ui/Toast';
 import { useNavigate } from 'react-router-dom';
 
 export const OverviewPage: React.FC = () => {
-  const { data: health, isLoading: isHealthLoading } = useHealth();
+  const { data: health, isLoading: isHealthLoading, isError: healthError } = useV1Health();
   const { data: toxiproxy, isLoading: isToxiLoading } = useToxiproxyEngine();
   const { data: enginesData, isLoading: isEnginesLoading } = useEngines();
   const { data: profilesData, isLoading: isProfilesLoading } = useProfiles({ limit: 10 });
@@ -36,6 +37,7 @@ export const OverviewPage: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
 
+  const ready = !healthError && health?.status === 'ok' && health.database === 'connected';
   const engines = enginesData?.engines || [];
 
   const runs = runsData?.items || [];
@@ -104,6 +106,21 @@ export const OverviewPage: React.FC = () => {
         </div>
       </div>
 
+      <Link
+        to={checkoutPath}
+        className="flex items-center gap-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4 transition-colors hover:bg-indigo-500/20"
+      >
+        <Radio className="h-5 w-5 shrink-0 text-indigo-400" />
+        <div className="flex-1">
+          <h2 className="font-semibold text-zinc-100">Distributed checkout</h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            Test payment delays, inventory interruptions and notification failures across five local services.
+          </p>
+        </div>
+        <span className="text-sm font-medium text-indigo-300">Open lab</span>
+        <ArrowRight className="h-4 w-4 text-indigo-300" />
+      </Link>
+
       {/* Engine & Health Status Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Toxiproxy Engine Card */}
@@ -149,22 +166,22 @@ export const OverviewPage: React.FC = () => {
               <Skeleton className="h-7 w-20" />
             ) : (
               <div>
-                <span className="text-lg font-bold text-zinc-100">Port 3100</span>
+                <span className="text-lg font-bold text-zinc-100">REST API</span>
                 <span className="text-xs text-zinc-500 font-mono ml-2">SQLite</span>
               </div>
             )}
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-medium border ${
-                health?.status === 'ok'
+                ready
                   ? 'bg-emerald-950/60 text-emerald-400 border-emerald-800/60'
                   : 'bg-rose-950/60 text-rose-400 border-rose-800/60'
               }`}
             >
-              {health?.status === 'ok' ? 'Ready' : 'Degraded'}
+              {isHealthLoading ? 'Checking' : ready ? 'Ready' : 'Degraded'}
             </span>
           </div>
           <p className="text-[11px] text-zinc-500 mt-2">
-            Uptime: {health ? `${Math.floor(health.uptimeSeconds / 60)}m ${health.uptimeSeconds % 60}s` : '—'}
+            Uptime: {health && !healthError ? `${Math.floor(health.uptimeSeconds / 60)}m ${health.uptimeSeconds % 60}s` : '—'}
           </p>
         </Card>
 
@@ -456,7 +473,7 @@ export const OverviewPage: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span>Fastify API:</span>
-                <span className="text-zinc-200">:3100 (REST)</span>
+                <span className="text-zinc-200">REST API</span>
               </div>
             </div>
             <div className="mt-3 pt-3 border-t border-zinc-800 text-[11px] text-zinc-400">

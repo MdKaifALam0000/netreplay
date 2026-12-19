@@ -1,6 +1,6 @@
 # Syntax: docker/dockerfile:1
 # Test target service container definition
-FROM node:22-alpine
+FROM node:22.24.0-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 
 # Set non-root working environment
 WORKDIR /app

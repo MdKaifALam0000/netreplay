@@ -52,6 +52,9 @@ const rawRateLimitPlugin: FastifyPluginAsync<RateLimitOptions> = async (app, opt
     if (method !== 'POST') return false;
     const cleanUrl = (url.split('?')[0] ?? '');
     return (
+      cleanUrl === '/api/v1/checkout' ||
+      (cleanUrl.startsWith('/api/v1/checkout/incidents') && !cleanUrl.endsWith('/cancel')) ||
+      (cleanUrl.startsWith('/api/v1/checkout/discovery/') && !/\/(pause|cancel|estimate)$/.test(cleanUrl)) ||
       cleanUrl === '/api/v1/runs' ||
       cleanUrl.endsWith('/replay') ||
       cleanUrl.endsWith('/minimize') ||

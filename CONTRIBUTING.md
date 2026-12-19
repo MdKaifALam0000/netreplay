@@ -28,40 +28,9 @@ Before contributing, ensure your environment meets the minimum requirements:
    cd netreplay
    ```
 
-2. **Run the preflight setup check**:
-   ```bash
-   npm run check:setup
-   ```
+2. Follow the [developer installation](docs/INSTALLATION.md#source-development). From the root run `npm ci`, `npm run setup` and `npm run build`. Use an isolated database for tests.
 
-3. **Install dependencies**:
-   ```bash
-   cd apps/api && npm ci
-   cd ../web && npm ci
-   cd ../..
-   ```
-
-4. **Initialize database schema**:
-   ```bash
-   npm run prisma:generate
-   npm run prisma:migrate
-   ```
-
-5. **Start isolated Docker background services**:
-   ```bash
-   docker compose up -d test-target toxiproxy
-   ```
-
-6. **Start development servers**:
-   - In Terminal 1 (Fastify API):
-     ```bash
-     npm run dev:api
-     ```
-   - In Terminal 2 (React Dashboard):
-     ```bash
-     npm run dev:web
-     ```
-
----
+3. Run `npm run dev:api` and `npm run dev:web` in separate terminals. Check `npm run doctor` once both services are ready.
 
 ## Verification & Testing Standards
 

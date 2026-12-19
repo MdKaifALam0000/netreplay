@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { version } from '../config.js';
 import { z } from 'zod';
 import { prisma } from '../services/db.js';
 import { toxiproxyService } from '../services/toxiproxy-service.js';
@@ -17,6 +18,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
           200: z.object({
             status: z.literal('ok'),
             service: z.string(),
+            version: z.string(),
             uptimeSeconds: z.number(),
             timestamp: z.string(),
           }),
@@ -27,6 +29,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
       return res.status(200).send({
         status: 'ok',
         service: 'netreplay-api',
+        version,
         uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       });

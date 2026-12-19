@@ -1,9 +1,9 @@
 services:
   test-target:
+    image: netreplay-test-target:1.0.0
     build:
       context: ./services/test-target
       dockerfile: Dockerfile
-    container_name: netreplay-test-target
     restart: unless-stopped
     ports:
       - "127.0.0.1:${TEST_TARGET_PORT:-3000}:3000"
@@ -25,7 +25,6 @@ services:
 
   toxiproxy:
     image: ghcr.io/shopify/toxiproxy:2.12.0
-    container_name: netreplay-toxiproxy
     restart: unless-stopped
     ports:
       # Toxiproxy Control API bound strictly to localhost loopback (NEVER exposed to 0.0.0.0)
@@ -42,10 +41,10 @@ services:
         condition: service_healthy
 
   api:
+    image: netreplay-api:1.0.0
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    container_name: netreplay-api
     restart: unless-stopped
     ports:
       - "127.0.0.1:${API_PORT:-3100}:3100"
@@ -58,7 +57,7 @@ services:
       - TEST_TARGET_DIRECT_URL=http://test-target:3000
       - TEST_TARGET_PROXY_URL=http://toxiproxy:8666
       - DATABASE_URL=file:/app/apps/api/data/netreplay.db
-      - CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+      - CORS_ORIGINS=http://localhost:${WEB_PORT:-5173},http://127.0.0.1:${WEB_PORT:-5173}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     volumes:
       - api-data:/app/apps/api/data
@@ -73,19 +72,19 @@ services:
       toxiproxy:
         condition: service_started
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/api/v1/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
       interval: 10s
       timeout: 3s
       retries: 3
-      start_period: 5s
+      start_period: 40s
 
   web:
+    image: netreplay-web:1.0.0
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        - VITE_API_BASE_URL=http://127.0.0.1:3100
-    container_name: netreplay-web
+        - VITE_API_BASE_URL=/
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:5173"
@@ -106,9 +105,9 @@ services:
 
 volumes:
   api-data:
-    name: netreplay-api-data
+    name: ${NETREPLAY_VOLUME:-netreplay-api-data}
 
 networks:
   netreplay-network:
-    name: netreplay-network
+    name: ${NETREPLAY_NETWORK:-netreplay-network}
     driver: bridge

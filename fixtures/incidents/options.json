@@ -1,0 +1,9 @@
+{
+  "approved": [
+    "order-to-payment",
+    "order-to-inventory"
+  ],
+  "maxTrials": 8,
+  "maxRequests": 32,
+  "seconds": 60
+}

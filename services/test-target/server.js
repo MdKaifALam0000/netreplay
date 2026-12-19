@@ -11,7 +11,7 @@ import http from 'node:http';
 import { URL } from 'node:url';
 
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 
 // Configuration bounds for safety
 const DEFAULT_SLOW_DELAY_MS = 100;

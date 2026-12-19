@@ -24,6 +24,19 @@ export class ExperimentRunner {
     this.registry = registry || engineRegistry;
   }
 
+  public async withCheckout(id: string, execute: (signal: AbortSignal) => Promise<void>): Promise<void> {
+    if (this.isBusy()) throw new Error('Experiment already active');
+    const controller = new AbortController();
+    this.activeRunId = id;
+    this.abortControllers.set(id, controller);
+    try {
+      await execute(AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]));
+    } finally {
+      this.abortControllers.delete(id);
+      this.activeRunId = null;
+    }
+  }
+
   public isBusy(): boolean {
     return this.activeRunId !== null;
   }
@@ -295,10 +308,16 @@ export class ExperimentRunner {
             summary: JSON.stringify(summary),
             errorCode,
             errorMessage,
+            // Publish completion and its audit event in the same transaction.
+            // No second asynchronous write should hold the slot after completion.
+            events: {
+              create: {
+                eventType: 'state_change',
+                details: JSON.stringify({ to: finalStatus, summary }),
+              },
+            },
           },
         });
-
-        await this.recordEvent(runId, 'state_change', { to: finalStatus, summary });
       } catch {
         // Run record may have been deleted during test cleanup
       } finally {

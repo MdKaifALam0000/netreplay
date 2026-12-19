@@ -1,3 +1,4 @@
+import { version } from '../config.js';
 import { FastifyInstance } from 'fastify';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
@@ -9,11 +10,11 @@ export async function registerSwagger(app: FastifyInstance): Promise<void> {
       info: {
         title: 'NetReplay REST API',
         description: 'REST API for orchestrating network failure reproduction experiments, tracking execution metrics, and generating reports.',
-        version: '1.0.0',
+        version,
       },
       servers: [
         {
-          url: 'http://127.0.0.1:3100',
+          url: '/',
           description: 'Local development server',
         },
       ],

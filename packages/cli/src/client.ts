@@ -131,6 +131,25 @@ export class CliApiClient {
   }
 
   // --- Health Endpoints ---
+  async incidents(suffix:string,body?:object):Promise<any>{
+    const url=new URL(this.baseUrl)
+    if(!['localhost','127.0.0.1','[::1]'].includes(url.hostname)||url.username||url.password||url.search||url.hash||url.pathname!=='/'||!['http:','https:'].includes(url.protocol))throw Error('Use --api-url http://127.0.0.1:13100')
+    return this.request('/api/v1/checkout/incidents'+suffix,{redirect:'error',...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+  }
+
+  async discovery(suffix:string,body?:object):Promise<any>{
+    const url = new URL(this.baseUrl);
+    if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.username || url.password) {
+      throw new Error('Discovery requires the loopback checkout API. Use --api-url http://127.0.0.1:13100');
+    }
+    return this.request('/api/v1/checkout/discovery/sessions'+suffix,body?{method:'POST',body:JSON.stringify(body)}:{});
+  }
+
+  async checkout(id?: string, body?: object): Promise<any> {
+    return this.request('/api/v1/checkout' + (id ? '/' + encodeURIComponent(id) : ''),
+      body ? {method:'POST', body:JSON.stringify(body)} : {});
+  }
+
   async getHealth(): Promise<{ status: string; database?: string; engine?: string; uptimeSeconds?: number }> {
     try {
       return await this.request('/api/v1/health');

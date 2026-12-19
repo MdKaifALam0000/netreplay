@@ -85,7 +85,7 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
   let submitting: object | undefined;
   app.addHook('preHandler', async (request, reply) => {
     if (request.method !== 'POST' ||
-        !/\/(runs|replay|minimize|recovery)$/.test(request.routeOptions.url || '')) return;
+        !/\/(runs|replay|minimize|recovery|study|calibrate|regress)$/.test(request.routeOptions.url || '')) return;
     if (!request.routeOptions.url?.endsWith('/recovery') && recoveryService.getLastOutcome()?.engineHealthy === false) {
       return reply.code(503).send({
         statusCode: 503, error: 'RECOVERY_REQUIRED', message: 'Retry system recovery before starting jobs',
@@ -217,6 +217,14 @@ export async function buildApp(options: FastifyServerOptions = {}): Promise<Fast
   });
 
   // Register REST routes
+  if (process.env.NETREPLAY_CHECKOUT === '1') {
+    const { checkoutRoutes } = await import('./routes/checkout.js');
+    await app.register(checkoutRoutes);
+    const { discoveryRoutes } = await import('./discovery/routes.js');
+    await app.register(discoveryRoutes);
+    const {incidentRoutes}=await import('./incidents/routes.js')
+    await app.register(incidentRoutes)
+  }
   await app.register(healthRoutes);
   await app.register(engineRoutes);
   await app.register(profileRoutes);

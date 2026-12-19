@@ -55,6 +55,11 @@ async function start() {
     }
   };
 
+  // Windows has no POSIX SIGTERM delivery for child processes. Support
+  // the same shutdown path over a private parent/child IPC channel.
+  if (process.send) process.on('message', message => {
+    if (message === 'shutdown') void shutdown('IPC');
+  });
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }

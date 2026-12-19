@@ -1,0 +1,322 @@
+[
+  {
+    "strategy": "exhaustive",
+    "seed": 19,
+    "id": "56c746dd-e305-4a46-b3c4-19b76392462d",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 2,
+    "firstMs": 1188,
+    "confirmedMs": 1685,
+    "elapsed": 3100,
+    "coverage": 0.5,
+    "pairs": 4,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "random",
+    "seed": 19,
+    "id": "e61cf2cd-ab99-46d9-8bc7-dcf0758708e7",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 1,
+    "duplicates": 2,
+    "firstMs": 1262,
+    "confirmedMs": 1902,
+    "elapsed": 3509,
+    "coverage": 0.625,
+    "pairs": 7,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      null
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "boundary",
+    "seed": 19,
+    "id": "b7f41152-a0d7-4034-900c-9e000af7ff20",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 2,
+    "firstMs": 1186,
+    "confirmedMs": 1906,
+    "elapsed": 3636,
+    "coverage": 0.5,
+    "pairs": 4,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "pairwise",
+    "seed": 19,
+    "id": "b861ed2c-9d73-403e-874f-807979ec4f47",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 3,
+    "firstMs": 1089,
+    "confirmedMs": 1601,
+    "elapsed": 9769,
+    "coverage": 0.5,
+    "pairs": 8,
+    "total": 8,
+    "fingerprints": [
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6",
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "failure",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "adaptive",
+    "seed": 19,
+    "id": "7389415c-1d3b-48b4-bf72-1b8e20e84a53",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 3,
+    "firstMs": 1704,
+    "confirmedMs": 2343,
+    "elapsed": 5121,
+    "coverage": 0.5,
+    "pairs": 8,
+    "total": 8,
+    "fingerprints": [
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6",
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "failure",
+      "failure",
+      "failure",
+      "failure",
+      "pass",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "exhaustive",
+    "seed": 73,
+    "id": "3da81c99-45b0-4efa-859c-f7f9404bc7b7",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 2,
+    "firstMs": 1786,
+    "confirmedMs": 2363,
+    "elapsed": 3609,
+    "coverage": 0.5,
+    "pairs": 4,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "random",
+    "seed": 73,
+    "id": "d79bf775-1611-448a-a0c9-4ffceeea4434",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 3,
+    "firstMs": 692,
+    "confirmedMs": 1211,
+    "elapsed": 3272,
+    "coverage": 0.5,
+    "pairs": 7,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "failure",
+      "failure",
+      "failure",
+      "failure",
+      "pass",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "boundary",
+    "seed": 73,
+    "id": "e4b019b6-f5f9-4450-b9bf-ca3165099d96",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 2,
+    "firstMs": 1481,
+    "confirmedMs": 2100,
+    "elapsed": 3371,
+    "coverage": 0.5,
+    "pairs": 4,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "pairwise",
+    "seed": 73,
+    "id": "6701801a-6ae9-435e-a7b6-86d7137fa014",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 3,
+    "firstMs": 1213,
+    "confirmedMs": 1670,
+    "elapsed": 3222,
+    "coverage": 0.5,
+    "pairs": 8,
+    "total": 8,
+    "fingerprints": [
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6",
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "pass",
+      "failure",
+      "failure",
+      "failure",
+      "failure",
+      "failure"
+    ]
+  },
+  {
+    "strategy": "adaptive",
+    "seed": 73,
+    "id": "a1a4e2ff-6a07-4574-93ac-cba08d0e8a51",
+    "executed": 7,
+    "unique": 2,
+    "confirmed": 2,
+    "duplicates": 3,
+    "firstMs": 913,
+    "confirmedMs": 1443,
+    "elapsed": 3879,
+    "coverage": 0.5,
+    "pairs": 8,
+    "total": 8,
+    "fingerprints": [
+      "e52e9e2d33a66551d2a54cfb8726b5bd1b7725420b01f8eb5df7b7ab9fb100a2",
+      "7009dbedeb28c221c79db37988a1a4536bd83fdfb8088ef4583869be0ea71fd6"
+    ],
+    "rates": [
+      1,
+      1
+    ],
+    "outcomes": [
+      "pass",
+      "failure",
+      "failure",
+      "pass",
+      "failure",
+      "failure",
+      "failure"
+    ]
+  }
+]

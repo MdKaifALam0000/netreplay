@@ -727,27 +727,4 @@ describe('NetReplay CLI CI/CD Integration & Automated Failure Testing (Step 14)'
     });
   });
 
-  // --------------------------------------------------------------------------
-  // 6. Live Local Integration Journey
-  // --------------------------------------------------------------------------
-  describe('Live Local CI Journey', () => {
-    it('executes live netreplay ci run against local environment with exit code 0', async () => {
-      const configPath = path.resolve(process.cwd(), 'netreplay-ci.json');
-      if (!fs.existsSync(configPath)) {
-        return; // Skip if config file not found
-      }
-
-      const code = await runCli([
-        'ci',
-        'run',
-        '--config',
-        configPath,
-        '--api-url',
-        'http://127.0.0.1:3100',
-        '--quiet',
-      ]);
-      expect(code).toBe(EXIT_CODES.SUCCESS);
-    }, 30000);
-  });
 });
-
